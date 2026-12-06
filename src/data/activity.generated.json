@@ -1,47 +1,8 @@
 {
-  "generatedAt": "2026-12-04T23:30:38.020Z",
+  "generatedAt": "2026-12-06T01:53:33.429Z",
   "author": "csy20",
-  "totalContributions": 1173,
+  "totalContributions": 1165,
   "weeks": [
-    {
-      "days": [
-        {
-          "date": "2025-11-30",
-          "count": 2,
-          "level": 1
-        },
-        {
-          "date": "2025-12-01",
-          "count": 1,
-          "level": 1
-        },
-        {
-          "date": "2025-12-02",
-          "count": 0,
-          "level": 0
-        },
-        {
-          "date": "2025-12-03",
-          "count": 0,
-          "level": 0
-        },
-        {
-          "date": "2025-12-04",
-          "count": 2,
-          "level": 1
-        },
-        {
-          "date": "2025-12-05",
-          "count": 2,
-          "level": 1
-        },
-        {
-          "date": "2025-12-06",
-          "count": 1,
-          "level": 1
-        }
-      ]
-    },
     {
       "days": [
         {
@@ -2065,6 +2026,15 @@
         },
         {
           "date": "2026-12-05",
+          "count": 0,
+          "level": 0
+        }
+      ]
+    },
+    {
+      "days": [
+        {
+          "date": "2026-12-06",
           "count": 0,
           "level": 0
         }
