@@ -1,13 +1,24 @@
 {
-  "generatedAt": "2026-12-14T21:34:36.091Z",
+  "generatedAt": "2026-12-16T09:20:21.767Z",
   "author": "csy20",
   "query": "is:pr author:csy20 -user:csy20",
   "sourceUrl": "https://api.github.com/search/issues?q=is%3Apr%20author%3Acsy20%20-user%3Acsy20&per_page=100&sort=updated&order=desc",
   "sourceHref": "https://github.com/pulls?q=is%3Apr%20author%3Acsy20%20-user%3Acsy20",
   "coverage": "Public upstream pull requests and Gerrit changes authored by csy20, excluding repositories owned by csy20. Curated technical evidence is filtered separately.",
   "complete": true,
-  "total": 34,
+  "total": 35,
   "records": [
+    {
+      "repository": "redhat-et/ripwire",
+      "number": 1058,
+      "title": "feat(zig): add Zig language support — Step 1",
+      "url": "https://github.com/redhat-et/ripwire/pull/1058",
+      "state": "open",
+      "createdAt": "2026-12-15T22:15:46Z",
+      "updatedAt": "2026-12-15T22:29:59Z",
+      "closedAt": null,
+      "mergedAt": null
+    },
     {
       "repository": "cloudflare/security-audit-skill",
       "number": 13,
