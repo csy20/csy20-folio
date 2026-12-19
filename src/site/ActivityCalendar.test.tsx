@@ -103,5 +103,15 @@ describe("ActivityCalendar", () => {
     expect(
       document.querySelector(`[data-date="${prevDay.date}"]`),
     ).toHaveAttribute("tabindex", "0");
+
+    const mergedCell = document.querySelector<HTMLElement>(
+      '[data-date="2026-12-19"]',
+    );
+    if (!mergedCell) throw new Error("Missing merged PR activity cell.");
+    expect(mergedCell).toHaveAttribute("data-merged-pr", "true");
+    fireEvent.focus(mergedCell);
+    fireEvent.keyDown(screen.getByRole("group"), { key: "Enter" });
+    expect(window.location.hash).toBe("#pr-redhat-et-ripwire-1070");
+    window.history.replaceState(null, "", window.location.pathname);
   });
 });

@@ -34,7 +34,7 @@ export function HeroPortrait() {
       ref={frameRef}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="portrait-tilt relative shrink-0 rounded-[1.15rem]"
+      className="portrait-tilt relative shrink-0 rounded-[1.15rem] shadow-[0_12px_28px_-18px_rgba(0,0,0,0.42)] ring-1 ring-[var(--line)]"
     >
       <picture className="block">
         <source

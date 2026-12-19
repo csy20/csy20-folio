@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useActiveSection } from "./useActiveSection";
 
 const links = [
@@ -20,6 +20,7 @@ export function SectionNav() {
     width: number;
     visible: boolean;
   }>({ left: 0, width: 0, visible: false });
+  const [progress, setProgress] = useState(0);
 
   useLayoutEffect(() => {
     const measure = () => {
@@ -42,6 +43,34 @@ export function SectionNav() {
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
+  }, [active]);
+
+  useEffect(() => {
+    if (!active) return;
+    let raf = 0;
+
+    const compute = () => {
+      raf = 0;
+      const section = document.getElementById(active);
+      if (!section) return;
+      const rect = section.getBoundingClientRect();
+      const anchor = window.innerHeight * 0.35;
+      const ratio = (anchor - rect.top) / Math.max(1, rect.height);
+      setProgress(Math.max(0.08, Math.min(1, ratio)));
+    };
+
+    const schedule = () => {
+      if (!raf) raf = window.requestAnimationFrame(compute);
+    };
+
+    schedule();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
   }, [active]);
 
   return (
@@ -78,13 +107,20 @@ export function SectionNav() {
       ))}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-0 left-0 h-[1.5px] origin-left bg-[var(--accent)] transition-[transform,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+        className="pointer-events-none absolute bottom-0 left-0 h-[1.5px] origin-left bg-[color-mix(in_srgb,var(--accent)_28%,transparent)] transition-[transform,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
         style={{
           width: "1px",
           opacity: indicator.visible ? 1 : 0,
           transform: `translate3d(${indicator.left}px, 0, 0) scaleX(${indicator.width})`,
         }}
-      />
+      >
+        <span
+          className="block h-full w-full origin-left bg-[var(--accent)]"
+          style={{
+            transform: `scaleX(${indicator.visible ? progress : 0})`,
+          }}
+        />
+      </span>
     </nav>
   );
 }

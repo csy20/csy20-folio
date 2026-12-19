@@ -17,6 +17,7 @@ import { AgentRuntimeInspector } from "@/site/AgentRuntimeInspector";
 import { BytewiseCacheStrip, NenEnvelopeMeter } from "@/site/CardVisualizers";
 import { IndiaClock } from "@/site/IndiaClock";
 import { PipelineSchematic } from "@/site/PipelineSchematic";
+import { ScrollProgress } from "@/site/ScrollProgress";
 import { SiteNetwork } from "@/site/SiteNetwork";
 
 function isEngineeringNoteId(value: string): value is EngineeringNoteId {
@@ -140,12 +141,9 @@ export default async function EngineeringNotePage({
           __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, "\\u003c"),
         }}
       />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="mx-auto w-full max-w-[44rem] px-6 pt-14 pb-36 outline-none sm:pt-20"
-      >
-        <header className="site-header sticky top-0 z-40 flex items-center justify-between gap-3 bg-[var(--page-bg)] py-3 text-[14px] [box-shadow:0_0_0_100vmax_var(--page-bg)] [clip-path:inset(0_-100vmax)]">
+      <ScrollProgress />
+      <header className="site-header sticky top-0 z-40 bg-[color-mix(in_srgb,var(--page-bg)_88%,transparent)]">
+        <div className="mx-auto flex w-full max-w-[44rem] items-center justify-between gap-3 px-6 py-3 text-[14px]">
           <Link
             href="/#projects"
             className="page-link font-mono text-[13px] tracking-[-0.02em] text-[var(--ink-soft)] hover:text-[var(--ink)]"
@@ -163,9 +161,14 @@ export default async function EngineeringNotePage({
             </a>
             <IndiaClock />
           </div>
-        </header>
-
-        <article className="pt-10 sm:pt-16">
+        </div>
+      </header>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-[44rem] px-6 pt-2 pb-36 outline-none sm:pt-4"
+      >
+        <article className="pt-8 sm:pt-12" style={{ viewTransitionName: "note-body" }}>
           <div className="flex items-center gap-4">
             {resolved.project.logo ? (
               <Image
@@ -215,6 +218,24 @@ export default async function EngineeringNotePage({
             </span>
           </div>
 
+          <nav
+            aria-label="On this page"
+            className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-[var(--ink-faint)]"
+          >
+            <a href="#note-overview" className="page-link hover:text-[var(--accent)]">
+              Overview
+            </a>
+            <a href="#note-specs" className="page-link hover:text-[var(--accent)]">
+              Specs
+            </a>
+            <a href="#note-flow" className="page-link hover:text-[var(--accent)]">
+              Flow
+            </a>
+            <a href="#note-tradeoffs" className="page-link hover:text-[var(--accent)]">
+              Trade-offs
+            </a>
+          </nav>
+
           {id === "speech-relay" ? (
             <div className="mt-6">
               <PipelineSchematic />
@@ -237,7 +258,7 @@ export default async function EngineeringNotePage({
           ) : null}
 
           {resolved.kind === "case-study" ? (
-            <dl className="mt-8 space-y-6 text-[15px] leading-7">
+            <dl id="note-overview" className="mt-8 scroll-mt-20 space-y-6 text-[15px] leading-7">
               <div>
                 <dt className="font-mono text-[11px] tracking-[0.08em] text-[var(--ink-faint)] uppercase">
                   Overview
@@ -272,7 +293,7 @@ export default async function EngineeringNotePage({
               </div>
             </dl>
           ) : (
-            <div className="mt-8 space-y-5 text-[15px] leading-7">
+            <div id="note-overview" className="mt-8 scroll-mt-20 space-y-5 text-[15px] leading-7">
               <p className="text-[1.35rem] leading-snug font-medium tracking-[-0.025em] text-[var(--ink)]">
                 {resolved.spotlight.coverLine.replace("\n", " ")}
               </p>
@@ -302,7 +323,7 @@ export default async function EngineeringNotePage({
             aria-label="Engineering deep dive"
             className="mt-10 space-y-8 border-t border-[var(--line)] pt-8"
           >
-            <div>
+            <div id="note-specs" className="scroll-mt-20">
               <h2 className="font-mono text-[11px] tracking-[0.08em] text-[var(--ink-faint)] uppercase">
                 Architecture &amp; measured specs
               </h2>
@@ -326,7 +347,7 @@ export default async function EngineeringNotePage({
               </dl>
             </div>
 
-            <div>
+            <div id="note-flow" className="scroll-mt-20">
               <h2 className="font-mono text-[11px] tracking-[0.08em] text-[var(--ink-faint)] uppercase">
                 Data &amp; execution flow
               </h2>
@@ -352,7 +373,7 @@ export default async function EngineeringNotePage({
               </ol>
             </div>
 
-            <div>
+            <div id="note-tradeoffs" className="scroll-mt-20">
               <h2 className="font-mono text-[11px] tracking-[0.08em] text-[var(--ink-faint)] uppercase">
                 Trade-offs &amp; engineering decisions
               </h2>

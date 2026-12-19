@@ -178,4 +178,34 @@ describe("ContributionExplorer", () => {
     expect(cogneePill).toHaveAttribute("aria-pressed", "true");
     window.history.replaceState(null, "", window.location.pathname);
   });
+
+  it("filters merged PRs by search query and renders the monthly merge sparkline", () => {
+    render(<ContributionExplorer />);
+
+    expect(
+      screen.getByRole("img", { name: "Monthly merge cadence" }),
+    ).toBeInTheDocument();
+
+    const search = screen.getByRole("searchbox", {
+      name: "Filter pull requests",
+    });
+    fireEvent.change(search, { target: { value: "zig" } });
+
+    expect(
+      screen.getByText(
+        "feat(zig): Zig language support, Step 1 (from #1058 by @csy20)",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("feat: add --require-evidence for recipe resolution"),
+    ).not.toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: "zzzz-no-match" } });
+    expect(screen.getByText(/No merged PRs match/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Clear search" })[1]);
+    expect(
+      screen.getByText("feat: add --require-evidence for recipe resolution"),
+    ).toBeInTheDocument();
+  });
 });

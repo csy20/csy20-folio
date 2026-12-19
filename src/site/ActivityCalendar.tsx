@@ -56,10 +56,30 @@ const defaultFocusDate = activityDays.at(-1)?.date ?? "";
 export function ActivityCalendar() {
   const scroller = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
+  const calendarBoxRef = useRef<HTMLDivElement>(null);
   const lastSoundAtRef = useRef(0);
   const sound = useContext(SoundContext);
   const [active, setActive] = useState<ActivityDay | null>(null);
+  const [hoverPos, setHoverPos] = useState<{ x: number; top: number } | null>(null);
   const [fade, setFade] = useState({ left: false, right: false });
+
+  const updateHoverPos = useCallback((element: HTMLElement | null) => {
+    const box = calendarBoxRef.current;
+    if (!box || !element) {
+      setHoverPos(null);
+      return;
+    }
+    const boxRect = box.getBoundingClientRect();
+    const cellRect = element.getBoundingClientRect();
+    if (boxRect.width === 0) {
+      setHoverPos({ x: 96, top: 0 });
+      return;
+    }
+    const rawX = cellRect.left - boxRect.left + cellRect.width / 2;
+    const x = Math.max(96, Math.min(Math.max(96, boxRect.width - 96), rawX));
+    const top = cellRect.top - boxRect.top - 8;
+    setHoverPos({ x, top });
+  }, []);
 
   const playDayCue = useCallback(
     (day: ActivityDay, merged: boolean) => {
@@ -91,6 +111,18 @@ export function ActivityCalendar() {
   const focusedDate = active?.date ?? defaultFocusDate;
 
   const handleGridKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Enter" || event.key === " ") {
+      const currentDay = activityDays.find((day) => day.date === focusedDate);
+      const firstPr = currentDay
+        ? mergedContributionsByDate.get(currentDay.date)?.[0]
+        : undefined;
+      if (firstPr) {
+        event.preventDefault();
+        window.location.hash = `#${getContributionDomId(firstPr)}`;
+      }
+      return;
+    }
+
     let delta = 0;
     if (event.key === "ArrowLeft") delta = -7;
     else if (event.key === "ArrowRight") delta = 7;
@@ -100,6 +132,7 @@ export function ActivityCalendar() {
     else if (event.key === "End") delta = activityDays.length;
     else if (event.key === "Escape") {
       setActive(null);
+      setHoverPos(null);
       return;
     } else {
       return;
@@ -115,13 +148,20 @@ export function ActivityCalendar() {
     const nextDay = activityDays[nextIndex];
     if (!nextDay) return;
 
+    const merged = Boolean(mergedContributionsByDate.get(nextDay.date)?.length);
     setActive(nextDay);
-    playDayCue(nextDay, Boolean(mergedContributionsByDate.get(nextDay.date)?.length));
+    playDayCue(nextDay, merged);
     const target = gridRef.current?.querySelector<HTMLElement>(
       `[data-date="${nextDay.date}"]`,
     );
     target?.focus();
+    if (merged) updateHoverPos(target ?? null);
+    else setHoverPos(null);
   };
+
+  const activeMergedPrs = active
+    ? mergedContributionsByDate.get(active.date) ?? null
+    : null;
 
   return (
     <figure className="mt-8">
@@ -155,7 +195,33 @@ export function ActivityCalendar() {
           </div>
         </div>
 
-        <div className="relative min-w-0 flex-1">
+        <div ref={calendarBoxRef} className="relative min-w-0 flex-1">
+          {active && activeMergedPrs?.length && hoverPos ? (
+            <div
+              aria-hidden="true"
+              className="cal-popover pointer-events-none absolute z-30 w-52 rounded-lg border border-[color-mix(in_srgb,var(--pr)_50%,var(--line))] bg-[var(--page-bg)] px-2.5 py-2 font-mono text-[10.5px] shadow-lg"
+              style={{
+                left: hoverPos.x,
+                top: hoverPos.top,
+                transform: "translate(-50%, -100%)",
+              }}
+            >
+              <div className="flex items-center justify-between gap-2 text-[9.5px] text-[var(--pr)]">
+                <span>
+                  {activeMergedPrs.length === 1
+                    ? "merged PR"
+                    : `${activeMergedPrs.length} merged PRs`}
+                </span>
+                <span className="text-[var(--ink-faint)]">Jump ↓</span>
+              </div>
+              <p className="mt-1 truncate text-[10.5px] text-[var(--ink)]">
+                {activeMergedPrs[0].repository}#{activeMergedPrs[0].number}
+              </p>
+              <p className="mt-0.5 line-clamp-2 font-sans text-[11px] leading-4 text-[var(--ink-soft)]">
+                {activeMergedPrs[0].title}
+              </p>
+            </div>
+          ) : null}
           <div ref={scroller} className="overflow-x-auto" onScroll={syncFade}>
             <div className="w-max">
               <div className="relative h-4" aria-hidden="true">
@@ -179,7 +245,10 @@ export function ActivityCalendar() {
                   gridAutoColumns: `${cell}px`,
                   gridAutoFlow: "column",
                 }}
-                onMouseLeave={() => setActive(null)}
+                onMouseLeave={() => {
+                  setActive(null);
+                  setHoverPos(null);
+                }}
                 onKeyDown={handleGridKeyDown}
               >
                 {columns.flatMap((slots, column) =>
@@ -207,18 +276,30 @@ export function ActivityCalendar() {
                             : ""
                         }`}
                         style={{ "--col": column } as CSSProperties}
-                        onMouseEnter={() => {
+                        onMouseEnter={(event) => {
                           setActive(day);
                           playDayCue(day, hasMergedPr);
+                          if (hasMergedPr) updateHoverPos(event.currentTarget);
+                          else setHoverPos(null);
                         }}
                         onPointerEnter={(event) => {
                           setActive(day);
+                          if (hasMergedPr) updateHoverPos(event.currentTarget);
+                          else setHoverPos(null);
                           if (event.pointerType !== "touch") {
                             playDayCue(day, hasMergedPr);
                           }
                         }}
-                        onPointerDown={() => setActive(day)}
-                        onFocus={() => setActive(day)}
+                        onPointerDown={(event) => {
+                          setActive(day);
+                          if (hasMergedPr) updateHoverPos(event.currentTarget);
+                          else setHoverPos(null);
+                        }}
+                        onFocus={(event) => {
+                          setActive(day);
+                          if (hasMergedPr) updateHoverPos(event.currentTarget);
+                          else setHoverPos(null);
+                        }}
                         onClick={() => {
                           const firstPr = mergedOnDay?.[0];
                           if (!firstPr) return;
@@ -284,9 +365,15 @@ export function ActivityCalendar() {
           <span className="ml-0.5">More</span>
         </div>
       </div>
-      <p className="mt-3 text-[13px] leading-5 text-[var(--ink-faint)]">
-        Days on GitHub. Outlined days mark upstream merges; click one to jump
-        to the pull request below.
+      <p className="mt-3 flex flex-wrap items-center gap-1.5 text-[13px] leading-5 text-[var(--ink-faint)]">
+        <span
+          aria-hidden="true"
+          className="inline-block size-2.5 shrink-0 rounded-[2px] ring-1 ring-[var(--pr)] ring-inset"
+        />
+        <span>
+          Days on GitHub. Outlined days mark upstream merges; click one to jump
+          to the pull request below.
+        </span>
       </p>
     </figure>
   );

@@ -3,7 +3,7 @@
   --surface-soft: #eeede7;
   --text-primary: #191a1b;
   --text-secondary: #5c5d59;
-  --focus-ring: var(--accent, #0284c7);
+  --focus-ring: var(--accent, #0369a1);
   --dock-bg: rgba(255, 255, 252, 0.96);
   --dock-border: rgba(25, 26, 27, 0.17);
   --dock-hover: #eae9e2;

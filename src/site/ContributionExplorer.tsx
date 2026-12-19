@@ -83,8 +83,9 @@ const orderedRepositories = [...mergedContributionRepositories].sort((a, b) => {
   );
 });
 
-const activePillClass =
-  "border-[color-mix(in_srgb,var(--pr)_55%,var(--line))] bg-[color-mix(in_srgb,var(--pr)_12%,var(--card))] text-[var(--ink)]";
+const pillIndicatorClass =
+  "border-[color-mix(in_srgb,var(--pr)_55%,var(--line))] bg-[color-mix(in_srgb,var(--pr)_12%,var(--card))]";
+const activePillClass = "border-transparent bg-transparent text-[var(--ink)]";
 const idlePillClass =
   "border-[var(--line)] bg-[var(--card)] text-[var(--ink-soft)] hover:border-[var(--ink-faint)] hover:text-[var(--ink)]";
 
@@ -118,12 +119,44 @@ function runScopedTransition(
   }
 }
 
+const monthFmt = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+function buildMonthlySparkline(records: readonly (typeof mergedContributions)[number][]) {
+  const counts = new Map<string, number>();
+  for (const record of records) {
+    const key = (record.mergedAt ?? record.createdAt).slice(0, 7);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const keys = [...counts.keys()].sort();
+  if (keys.length === 0) return [];
+  const start = new Date(`${keys[0]}-01T00:00:00Z`);
+  const end = new Date(`${keys.at(-1)}-01T00:00:00Z`);
+  const series: { key: string; label: string; count: number }[] = [];
+  const cursor = new Date(start);
+  while (cursor <= end) {
+    const key = cursor.toISOString().slice(0, 7);
+    series.push({
+      key,
+      label: monthFmt.format(cursor),
+      count: counts.get(key) ?? 0,
+    });
+    cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+  }
+  return series;
+}
+
 function TurnaroundBar({
   records,
 }: {
   records: typeof mergedContributions;
 }) {
   const summary = summarizeMergeTurnaround(records);
+  const monthly = buildMonthlySparkline(records);
+  const maxMonth = Math.max(1, ...monthly.map((m) => m.count));
   if (summary.total === 0) return null;
 
   const samePct = (summary.sameDay / summary.total) * 100;
@@ -137,20 +170,29 @@ function TurnaroundBar({
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="text-[var(--ink-soft)]">Merge velocity</span>
-        <span className="tabular-nums">
+        <span className="inline-flex items-center gap-1.5 tabular-nums">
+          <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--pr)]" />
           <strong className="font-medium text-[var(--ink)]">
             {summary.sameDay}
           </strong>{" "}
           same-day
         </span>
-        <span className="tabular-nums">
+        <span className="inline-flex items-center gap-1.5 tabular-nums">
+          <span
+            aria-hidden="true"
+            className="size-1.5 rounded-full bg-[color-mix(in_srgb,var(--pr)_55%,transparent)]"
+          />
           <strong className="font-medium text-[var(--ink)]">
             {summary.withinWeek}
           </strong>{" "}
           1–7d
         </span>
         {summary.longer > 0 ? (
-          <span className="tabular-nums">
+          <span className="inline-flex items-center gap-1.5 tabular-nums">
+            <span
+              aria-hidden="true"
+              className="size-1.5 rounded-full bg-[color-mix(in_srgb,var(--ink)_25%,transparent)]"
+            />
             <strong className="font-medium text-[var(--ink)]">
               {summary.longer}
             </strong>{" "}
@@ -158,22 +200,55 @@ function TurnaroundBar({
           </span>
         ) : null}
       </div>
-      <div
-        aria-hidden="true"
-        className="flex h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-[var(--logo-well)]"
-      >
-        <span
-          className="h-full bg-[var(--pr)] transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-          style={{ width: `${samePct}%` }}
-        />
-        <span
-          className="h-full bg-[color-mix(in_srgb,var(--pr)_55%,transparent)] transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-          style={{ width: `${weekPct}%` }}
-        />
-        <span
-          className="h-full bg-[color-mix(in_srgb,var(--ink)_25%,transparent)] transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-          style={{ width: `${longerPct}%` }}
-        />
+      <div className="flex shrink-0 items-center gap-3">
+        {monthly.length > 1 ? (
+          <svg
+            aria-label="Monthly merge cadence"
+            role="img"
+            width={monthly.length * 7 + (monthly.length - 1) * 2}
+            height={16}
+            className="overflow-visible"
+          >
+            {monthly.map((item, idx) => {
+              const barH = item.count === 0 ? 2 : Math.max(4, Math.round((item.count / maxMonth) * 16));
+              return (
+                <rect
+                  key={item.key}
+                  x={idx * 9}
+                  y={16 - barH}
+                  width={7}
+                  height={barH}
+                  rx={1.5}
+                  fill={
+                    item.count === 0
+                      ? "color-mix(in srgb, var(--ink) 14%, transparent)"
+                      : "var(--pr)"
+                  }
+                  opacity={item.count === 0 ? 0.6 : 0.45 + (item.count / maxMonth) * 0.55}
+                >
+                  <title>{`${item.label}: ${item.count} ${item.count === 1 ? "merge" : "merges"}`}</title>
+                </rect>
+              );
+            })}
+          </svg>
+        ) : null}
+        <div
+          aria-hidden="true"
+          className="flex h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-[var(--logo-well)]"
+        >
+          <span
+            className="h-full bg-[var(--pr)] transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            style={{ width: `${samePct}%` }}
+          />
+          <span
+            className="h-full bg-[color-mix(in_srgb,var(--pr)_55%,transparent)] transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            style={{ width: `${weekPct}%` }}
+          />
+          <span
+            className="h-full bg-[color-mix(in_srgb,var(--ink)_25%,transparent)] transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+            style={{ width: `${longerPct}%` }}
+          />
+        </div>
       </div>
     </div>
   );
@@ -181,11 +256,13 @@ function TurnaroundBar({
 
 function ContributionList({
   records,
+  animKey,
 }: {
   records: typeof mergedContributions;
+  animKey?: string;
 }) {
   return (
-    <ol>
+    <ol key={animKey} className="repo-row-enter">
       {records.map((record) => {
         const timeline = describeContributionTimeline(record);
         const isGerrit = isGerritContribution(record);
@@ -195,7 +272,7 @@ function ContributionList({
             <details id={getContributionDomId(record)} className="group/pr">
               <summary className="flex cursor-pointer list-none items-start justify-between gap-4 py-4 marker:content-none [&::-webkit-details-marker]:hidden">
                 <span className="min-w-0">
-                  <span className="flex items-center gap-2 font-mono text-[12px] text-[var(--ink-faint)]">
+                  <span className="flex flex-wrap items-center gap-2 font-mono text-[12px] text-[var(--ink-faint)] [overflow-wrap:anywhere]">
                     <span className="rounded border border-[var(--line)] px-1.5 text-[10px] text-[var(--pr)]">
                       merged
                     </span>
@@ -208,7 +285,7 @@ function ContributionList({
                 </span>
                 <span
                   aria-hidden="true"
-                  className="mt-1 font-mono text-[14px] leading-none text-[var(--ink-faint)] transition-transform group-open/pr:rotate-45"
+                  className="mt-1 shrink-0 font-mono text-[14px] leading-none text-[var(--ink-faint)] transition-transform group-open/pr:rotate-45"
                 >
                   +
                 </span>
@@ -274,9 +351,9 @@ function ContributionConstellation({
   onSelectRepo: (repo: string | null) => void;
 }) {
   const cx = 240;
-  const cy = 112;
-  const rx = 165;
-  const ry = 76;
+  const cy = 116;
+  const rx = 160;
+  const ry = 72;
   const count = orderedRepositories.length;
 
   return (
@@ -285,7 +362,7 @@ function ContributionConstellation({
       className="mb-4 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--card)] p-3"
     >
       <svg
-        viewBox="0 0 480 224"
+        viewBox="0 0 480 232"
         className="h-auto w-full select-none"
         role="img"
         aria-label={`Radial graph connecting csy20 to ${count} upstream repositories`}
@@ -324,8 +401,18 @@ function ContributionConstellation({
               onSelectRepo(null);
             }
           }}
-          className="cursor-pointer focus:outline-none"
+          className="constellation-node cursor-pointer focus:outline-none"
         >
+          <circle
+            cx={cx}
+            cy={cy}
+            r={27}
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth={1.5}
+            strokeDasharray="3 2"
+            className="constellation-focus-halo opacity-0 transition-opacity"
+          />
           <circle
             cx={cx}
             cy={cy}
@@ -333,6 +420,7 @@ function ContributionConstellation({
             fill="var(--logo-well)"
             stroke={selectedRepo === null ? "var(--accent)" : "var(--line)"}
             strokeWidth={1.5}
+            className="constellation-ring"
           />
           <text
             x={cx}
@@ -369,8 +457,18 @@ function ContributionConstellation({
                 }
               }}
               opacity={dimmed ? 0.45 : 1}
-              className="cursor-pointer transition-opacity duration-200 focus:outline-none"
+              className="constellation-node cursor-pointer transition-opacity duration-200 focus:outline-none"
             >
+              <circle
+                cx={x}
+                cy={y}
+                r={radius + 5}
+                fill="none"
+                stroke="var(--accent)"
+                strokeWidth={1.5}
+                strokeDasharray="3 2"
+                className="constellation-focus-halo opacity-0 transition-opacity"
+              />
               <circle
                 cx={x}
                 cy={y}
@@ -382,6 +480,7 @@ function ContributionConstellation({
                 }
                 stroke={active ? "var(--pr)" : "var(--ink-faint)"}
                 strokeWidth={active ? 1.8 : 1.1}
+                className="constellation-ring"
               />
               <text
                 x={x}
@@ -416,10 +515,42 @@ function ContributionConstellation({
 
 export function ContributionExplorer() {
   const [selectedRepo, setSelectedRepo] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
   const [viewMode, setViewMode] = useState<"list" | "graph">("list");
   const scopeRef = useRef<HTMLDivElement>(null);
+  const pillGroupRef = useRef<HTMLDivElement>(null);
+  const pillRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const pendingHashRef = useRef<string | null>(null);
+  const [pillRect, setPillRect] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+    ready: boolean;
+  }>({ left: 0, top: 0, width: 0, height: 0, ready: false });
   const sound = useContext(SoundContext);
+
+  useEffect(() => {
+    const group = pillGroupRef.current;
+    const key = selectedRepo ?? "__all__";
+    const syncPill = () => {
+      const target = pillRefs.current[key];
+      if (!group || !target || target.offsetWidth === 0) return;
+      setPillRect({
+        left: target.offsetLeft,
+        top: target.offsetTop,
+        width: target.offsetWidth,
+        height: target.offsetHeight,
+        ready: true,
+      });
+    };
+
+    syncPill();
+    if (!group || typeof ResizeObserver !== "function") return;
+    const observer = new ResizeObserver(syncPill);
+    observer.observe(group);
+    return () => observer.disconnect();
+  }, [selectedRepo]);
 
   const selectRepoWithTransition = (nextRepo: string | null) => {
     sound?.playDockTick();
@@ -439,6 +570,7 @@ export function ContributionExplorer() {
         );
         if (matchingRecord) {
           pendingHashRef.current = domId;
+          setQuery("");
           setSelectedRepo(null);
         }
       }
@@ -456,11 +588,19 @@ export function ContributionExplorer() {
     openContributionByDomId(domId);
   }, [selectedRepo]);
 
-  const filteredContributions = selectedRepo
+  const normalizedQuery = query.trim().toLowerCase();
+  const baseContributions = selectedRepo
     ? mergedContributions.filter((record) => record.repository === selectedRepo)
+    : mergedContributions;
+  const searchMatchedContributions = normalizedQuery
+    ? baseContributions.filter((record) => {
+        const haystack = `${record.repository}#${record.number} ${record.title}`.toLowerCase();
+        return haystack.includes(normalizedQuery);
+      })
     : null;
+  const filteredContributions = selectedRepo ? baseContributions : null;
 
-  const activeRecords = filteredContributions ?? mergedContributions;
+  const activeRecords = searchMatchedContributions ?? filteredContributions ?? mergedContributions;
 
   const repoMergedQueryUrl = selectedRepo
     ? getRepositoryContributionsUrl(selectedRepo, config.githubUsername)
@@ -469,16 +609,35 @@ export function ContributionExplorer() {
   return (
     <div ref={scopeRef}>
       <div
+        ref={pillGroupRef}
         role="group"
         aria-label="Filter pull requests by repository"
-        className="mt-6 mb-4 flex flex-wrap gap-1.5 font-mono text-[11.5px]"
+        className="relative mt-6 mb-4 flex flex-wrap gap-1.5 font-mono text-[11.5px]"
       >
+        {pillRect.ready ? (
+          <span
+            aria-hidden="true"
+            className={`pill-indicator pointer-events-none absolute rounded-lg border transition-[transform,width,height] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${pillIndicatorClass}`}
+            style={{
+              width: pillRect.width,
+              height: pillRect.height,
+              transform: `translate(${pillRect.left}px, ${pillRect.top}px)`,
+            }}
+          />
+        ) : null}
         <button
+          ref={(el) => {
+            pillRefs.current["__all__"] = el;
+          }}
           type="button"
           aria-pressed={selectedRepo === null}
           onClick={() => selectRepoWithTransition(null)}
-          className={`folio-btn cursor-pointer rounded-lg border px-2.5 py-1 transition-colors ${
-            selectedRepo === null ? activePillClass : idlePillClass
+          className={`folio-btn relative z-10 cursor-pointer rounded-lg border px-2.5 py-1 transition-colors ${
+            selectedRepo === null
+              ? pillRect.ready
+                ? activePillClass
+                : `${pillIndicatorClass} text-[var(--ink)]`
+              : idlePillClass
           }`}
         >
           All
@@ -491,13 +650,20 @@ export function ContributionExplorer() {
           return (
             <button
               key={item.repository}
+              ref={(el) => {
+                pillRefs.current[item.repository] = el;
+              }}
               type="button"
               aria-pressed={active}
               onClick={() =>
                 selectRepoWithTransition(active ? null : item.repository)
               }
-              className={`folio-btn cursor-pointer rounded-lg border px-2.5 py-1 transition-colors ${
-                active ? activePillClass : idlePillClass
+              className={`folio-btn relative z-10 cursor-pointer rounded-lg border px-2.5 py-1 transition-colors ${
+                active
+                  ? pillRect.ready
+                    ? activePillClass
+                    : `${pillIndicatorClass} text-[var(--ink)]`
+                  : idlePillClass
               }`}
             >
               {item.repository}
@@ -510,14 +676,47 @@ export function ContributionExplorer() {
       </div>
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <TurnaroundBar records={activeRecords} />
+        <div className="relative min-w-[11rem] flex-1">
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Filter PRs…"
+            aria-label="Filter pull requests"
+            className="w-full rounded-lg border border-[var(--line)] bg-[var(--card)] px-2.5 py-1.5 pr-16 font-mono text-[11.5px] text-[var(--ink)] placeholder:text-[var(--ink-faint)] transition-colors focus:border-[var(--accent)] focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+          />
+          {normalizedQuery ? (
+            <div className="absolute inset-y-0 right-1.5 flex items-center gap-1.5 font-mono text-[10.5px] text-[var(--ink-faint)]">
+              <span className="tabular-nums">
+                {activeRecords.length}/{baseContributions.length}
+              </span>
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => {
+                  sound?.playDockTick();
+                  setQuery("");
+                }}
+                className="folio-btn cursor-pointer rounded px-1 py-0.5 hover:bg-[var(--logo-well)] hover:text-[var(--ink)]"
+              >
+                ×
+              </button>
+            </div>
+          ) : null}
         </div>
         <div
           role="group"
           aria-label="Open source view mode"
-          className="inline-flex shrink-0 rounded-lg border border-[var(--line)] bg-[var(--card)] p-0.5 font-mono text-[11px]"
+          className="relative inline-grid shrink-0 grid-cols-2 rounded-lg border border-[var(--line)] bg-[var(--card)] p-0.5 font-mono text-[11px]"
         >
+          <span
+            aria-hidden="true"
+            className="pill-indicator pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-md bg-[var(--logo-well)] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            style={{
+              transform:
+                viewMode === "graph" ? "translateX(100%)" : "translateX(0%)",
+            }}
+          />
           <button
             type="button"
             aria-pressed={viewMode === "list"}
@@ -525,9 +724,9 @@ export function ContributionExplorer() {
               sound?.playDockTick();
               setViewMode("list");
             }}
-            className={`folio-btn cursor-pointer rounded-md px-2 py-1 transition-colors ${
+            className={`folio-btn relative z-10 cursor-pointer rounded-md px-2.5 py-1 transition-colors ${
               viewMode === "list"
-                ? "bg-[var(--logo-well)] text-[var(--ink)]"
+                ? "text-[var(--ink)]"
                 : "text-[var(--ink-faint)] hover:text-[var(--ink)]"
             }`}
           >
@@ -540,9 +739,9 @@ export function ContributionExplorer() {
               sound?.playDockTick();
               setViewMode("graph");
             }}
-            className={`folio-btn cursor-pointer rounded-md px-2 py-1 transition-colors ${
+            className={`folio-btn relative z-10 cursor-pointer rounded-md px-2.5 py-1 transition-colors ${
               viewMode === "graph"
-                ? "bg-[var(--logo-well)] text-[var(--ink)]"
+                ? "text-[var(--ink)]"
                 : "text-[var(--ink-faint)] hover:text-[var(--ink)]"
             }`}
           >
@@ -551,6 +750,12 @@ export function ContributionExplorer() {
         </div>
       </div>
 
+      {activeRecords.length > 0 ? (
+        <div className="mb-3">
+          <TurnaroundBar records={activeRecords} />
+        </div>
+      ) : null}
+
       {viewMode === "graph" ? (
         <ContributionConstellation
           selectedRepo={selectedRepo}
@@ -558,7 +763,28 @@ export function ContributionExplorer() {
         />
       ) : null}
 
-      {selectedRepo && filteredContributions && repoMergedQueryUrl ? (
+      {searchMatchedContributions ? (
+        searchMatchedContributions.length > 0 ? (
+          <ContributionList
+            records={searchMatchedContributions}
+            animKey={`q-${selectedRepo ?? "all"}-${normalizedQuery}`}
+          />
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] py-6 font-mono text-[12px] text-[var(--ink-faint)]">
+            <span>No merged PRs match &ldquo;{query.trim()}&rdquo;.</span>
+            <button
+              type="button"
+              onClick={() => {
+                sound?.playDockTick();
+                setQuery("");
+              }}
+              className="folio-btn cursor-pointer text-[var(--ink-soft)] underline-offset-4 hover:text-[var(--ink)] hover:underline"
+            >
+              Clear search
+            </button>
+          </div>
+        )
+      ) : selectedRepo && filteredContributions && repoMergedQueryUrl ? (
         <div>
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3 font-mono text-[12px] text-[var(--ink-faint)]">
             <span>
@@ -581,11 +807,11 @@ export function ContributionExplorer() {
               Show all repos
             </button>
           </div>
-          <ContributionList records={filteredContributions} />
+          <ContributionList records={filteredContributions} animKey={selectedRepo} />
         </div>
       ) : (
         <>
-          <ContributionList records={featuredContributions} />
+          <ContributionList records={featuredContributions} animKey="__featured__" />
           {moreContributions.length > 0 ? (
             <details id="more-contributions-details" className="group">
               <summary className="flex cursor-pointer list-none items-baseline justify-between gap-4 border-t border-[var(--line)] py-3 text-[13px] text-[var(--ink-soft)] marker:content-none [&::-webkit-details-marker]:hidden">

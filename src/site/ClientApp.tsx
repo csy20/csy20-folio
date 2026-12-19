@@ -28,6 +28,7 @@ import {
   CopyEmailButton,
   FooterClientControls,
   InteractiveOverlays,
+  MagneticLink,
   OpenNoteButton,
   ProjectCardShell,
 } from "./InteractiveShell";
@@ -124,15 +125,21 @@ function AlsoRow({ project }: { project: Project }) {
             <ExternalLink
               key={link.href}
               href={link.href}
-              className="page-link text-[12px] text-[var(--ink-faint)]"
+              className="page-link group/ext inline-flex items-center gap-0.5 text-[12px] text-[var(--ink-faint)] transition-colors hover:text-[var(--ink)]"
             >
               {link.label}
+              <span
+                aria-hidden="true"
+                className="inline-block text-[10px] opacity-65 transition-transform duration-150 group-hover/ext:translate-x-[1px] group-hover/ext:-translate-y-[1px]"
+              >
+                ↗
+              </span>
             </ExternalLink>
           ))}
         </div>
       </div>
       <p
-        className={`mt-1.5 max-w-[46ch] text-[13px] leading-5 text-[var(--ink-soft)] ${
+        className={`mt-1.5 max-w-[54ch] text-[13px] leading-5 text-[var(--ink-soft)] ${
           project.logo ? "sm:pl-[2.125rem]" : ""
         }`}
       >
@@ -288,16 +295,12 @@ export function ClientApp() {
         Skip to content
       </a>
       <ScrollProgress />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="mx-auto w-full max-w-[48rem] px-6 pt-14 pb-36 outline-none sm:pt-20"
+      <header
+        data-island="Sticky Nav · Scroll Hairline"
+        className="site-header sticky top-0 z-40 bg-[color-mix(in_srgb,var(--page-bg)_88%,transparent)]"
       >
-        <header
-          data-island="Sticky Nav · Scroll Hairline"
-          className="site-header sticky top-0 z-40 flex items-center justify-between gap-2 bg-[var(--page-bg)] py-3 text-[14px] [box-shadow:0_0_0_100vmax_var(--page-bg)] [clip-path:inset(0_-100vmax)] sm:gap-3"
-        >
-          <a href="#hero" className="page-link shrink-0 tracking-[-0.02em]">
+        <div className="mx-auto flex w-full max-w-[48rem] items-center justify-between gap-2 px-6 py-3 text-[14px] sm:gap-3">
+          <a href="#hero" className="page-link shrink-0 font-medium tracking-[-0.02em]">
             csy20
           </a>
           <div className="flex items-center gap-2 sm:gap-5">
@@ -310,13 +313,18 @@ export function ClientApp() {
             </ExternalLink>
             <IndiaClock />
           </div>
-        </header>
-
+        </div>
+      </header>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto w-full max-w-[48rem] px-6 pt-2 pb-36 outline-none sm:pt-4"
+      >
         <section
           id="hero"
           data-island="RSC Hero · 3D Portrait"
           aria-labelledby="intro-heading"
-          className="pt-10 sm:pt-24"
+          className="pt-10 sm:pt-20"
         >
           <div className="hero-stagger" style={{ "--stagger": 0 } as CSSProperties}>
             <div className="flex items-center justify-between gap-5">
@@ -344,21 +352,27 @@ export function ClientApp() {
           </div>
           <div className="hero-stagger" style={{ "--stagger": 2 } as CSSProperties}>
             <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 text-[14px]">
-              <a
+              <MagneticLink
                 href={`mailto:${config.email}`}
-                className="page-link rounded-lg border border-[var(--line)] bg-[var(--card)] px-3.5 py-1.5 font-medium text-[var(--ink)] transition-colors hover:border-[var(--ink-soft)]"
+                className="page-link rounded-lg border border-[var(--line)] bg-[var(--card)] px-3.5 py-1.5 font-medium text-[var(--ink)] hover:border-[var(--accent)] hover:shadow-[0_6px_18px_-10px_color-mix(in_srgb,var(--accent)_50%,transparent)]"
               >
                 Email
-              </a>
+              </MagneticLink>
               <ExternalLink
                 href={resumeUrl}
-                className="page-link text-[var(--ink-soft)] underline-offset-4 hover:underline"
+                className="page-link group/ext inline-flex items-center gap-1 text-[var(--ink-soft)] underline-offset-4 hover:underline"
               >
-                Resume ↗
+                Resume
+                <span
+                  aria-hidden="true"
+                  className="inline-block transition-transform duration-150 group-hover/ext:translate-x-[1px] group-hover/ext:-translate-y-[1px]"
+                >
+                  ↗
+                </span>
               </ExternalLink>
               <a
                 href="#contact"
-                className="page-link inline-flex items-center gap-2 font-mono text-[11.5px] text-[var(--ink-faint)] sm:ml-auto"
+                className="page-link inline-flex items-center gap-2 font-mono text-[11.5px] text-[var(--ink-faint)] transition-colors hover:text-[var(--ink-soft)] sm:ml-auto"
               >
                 <span
                   aria-hidden="true"
@@ -373,9 +387,9 @@ export function ClientApp() {
             >
               <a
                 href="#speech-relay"
-                className="page-link border-t border-[var(--line)] pt-3"
+                className="page-link group border-t border-[var(--line)] pt-3 transition-colors hover:border-[var(--accent)] focus-visible:border-[var(--accent)]"
               >
-                <strong className="block font-mono text-[1.35rem] leading-none font-medium tracking-[-0.04em] tabular-nums text-[var(--ink)] sm:text-[1.8rem]">
+                <strong className="block font-mono text-[1.35rem] leading-none font-medium tracking-[-0.04em] tabular-nums text-[var(--ink)] transition-colors group-hover:text-[var(--accent)] sm:text-[1.8rem]">
                   <CountUp
                     to={speechRelayMetrics.vadComparison.reductionPercent}
                     decimals={1}
@@ -391,9 +405,9 @@ export function ClientApp() {
               </a>
               <a
                 href="#open-source"
-                className="page-link border-t border-[var(--line)] pt-3"
+                className="page-link group border-t border-[var(--line)] pt-3 transition-colors hover:border-[var(--accent)] focus-visible:border-[var(--accent)]"
               >
-                <strong className="block font-mono text-[1.35rem] leading-none font-medium tracking-[-0.04em] tabular-nums text-[var(--ink)] sm:text-[1.8rem]">
+                <strong className="block font-mono text-[1.35rem] leading-none font-medium tracking-[-0.04em] tabular-nums text-[var(--ink)] transition-colors group-hover:text-[var(--accent)] sm:text-[1.8rem]">
                   <CountUp to={mergedContributionSummary.merged} />
                 </strong>
                 <span className="mt-1.5 block text-[12px] leading-4 font-medium text-[var(--ink-soft)] sm:text-[13px]">
@@ -406,9 +420,9 @@ export function ClientApp() {
               </a>
               <a
                 href={`#${playStoreProjects[0]?.slug ?? "projects"}`}
-                className="page-link border-t border-[var(--line)] pt-3"
+                className="page-link group border-t border-[var(--line)] pt-3 transition-colors hover:border-[var(--accent)] focus-visible:border-[var(--accent)]"
               >
-                <strong className="block font-mono text-[1.35rem] leading-none font-medium tracking-[-0.04em] tabular-nums text-[var(--ink)] sm:text-[1.8rem]">
+                <strong className="block font-mono text-[1.35rem] leading-none font-medium tracking-[-0.04em] tabular-nums text-[var(--ink)] transition-colors group-hover:text-[var(--accent)] sm:text-[1.8rem]">
                   <CountUp to={playStoreProjects.length} />
                 </strong>
                 <span className="mt-1.5 block text-[12px] leading-4 font-medium text-[var(--ink-soft)] sm:text-[13px]">
@@ -485,7 +499,7 @@ export function ClientApp() {
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <a
               href={`mailto:${config.email}`}
-              className="page-link text-[1.55rem] tracking-[-0.03em] sm:text-[2rem]"
+              className="page-link min-w-0 text-[1.55rem] tracking-[-0.03em] [overflow-wrap:anywhere] sm:text-[2rem]"
             >
               {config.email}
             </a>
@@ -502,11 +516,17 @@ export function ClientApp() {
               >
                 <ExternalLink
                   href={link.href}
-                  className="page-link flex items-baseline justify-between gap-4 py-3 text-[15px]"
+                  className="page-link group/ext flex items-baseline justify-between gap-4 py-3 text-[15px]"
                 >
                   <span className="draw-link">{link.label}</span>
-                  <span className="text-[13px] text-[var(--ink-faint)]">
-                    {link.detail}
+                  <span className="flex items-baseline gap-2 text-right text-[13px] text-[var(--ink-faint)]">
+                    <span>{link.detail}</span>
+                    <span
+                      aria-hidden="true"
+                      className="inline-block text-[11px] opacity-60 transition-transform duration-150 group-hover/ext:translate-x-[1px] group-hover/ext:-translate-y-[1px]"
+                    >
+                      ↗
+                    </span>
                   </span>
                 </ExternalLink>
               </li>

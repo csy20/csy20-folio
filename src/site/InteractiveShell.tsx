@@ -8,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
   type HTMLAttributes,
+  type PointerEvent,
   type ReactNode,
 } from "react";
 import { SocialDock } from "@/dock/SocialDock";
@@ -54,6 +55,47 @@ function canUseClipboard(): boolean {
   );
 }
 
+export function MagneticLink({
+  href,
+  className,
+  children,
+}: {
+  href: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  const reduced = usePrefersReducedMotion();
+  const ref = useRef<HTMLAnchorElement>(null);
+
+  const handlePointerMove = (event: PointerEvent<HTMLAnchorElement>) => {
+    if (reduced || event.pointerType !== "mouse") return;
+    const node = ref.current;
+    if (!node) return;
+    const rect = node.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    const nx = (event.clientX - rect.left) / rect.width - 0.5;
+    const ny = (event.clientY - rect.top) / rect.height - 0.5;
+    node.style.transform = `translate3d(${(nx * 7).toFixed(1)}px, ${(ny * 5).toFixed(1)}px, 0)`;
+  };
+
+  const handlePointerLeave = () => {
+    const node = ref.current;
+    if (node) node.style.transform = "";
+  };
+
+  return (
+    <a
+      ref={ref}
+      href={href}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      className={`magnetic-link ${className ?? ""}`}
+    >
+      {children}
+    </a>
+  );
+}
+
 export function CopyEmailButton({ email }: { email: string }) {
   const supported = useSyncExternalStore(
     subscribeNoop,
@@ -91,9 +133,9 @@ export function CopyEmailButton({ email }: { email: string }) {
       type="button"
       onClick={handleCopy}
       aria-label={copied ? "Email address copied" : "Copy email address"}
-      className={`folio-btn inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[11px] transition-colors ${
+      className={`folio-btn relative inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[11px] transition-colors ${
         copied
-          ? "border-[color-mix(in_srgb,var(--accent)_65%,var(--line))] bg-[color-mix(in_srgb,var(--accent)_10%,var(--card))] text-[var(--ink)]"
+          ? "copy-ripple border-[color-mix(in_srgb,var(--accent)_65%,var(--line))] bg-[color-mix(in_srgb,var(--accent)_10%,var(--card))] text-[var(--ink)]"
           : "border-[var(--line)] bg-[var(--card)] text-[var(--ink-soft)] hover:border-[var(--accent)] hover:text-[var(--ink)]"
       }`}
     >
