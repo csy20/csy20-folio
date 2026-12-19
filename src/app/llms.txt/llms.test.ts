@@ -13,6 +13,7 @@ describe("/llms.txt", () => {
     expect(body).toContain("Chitresh Yadav");
     expect(body).toContain(`${speechRelayMetrics.profile.meanMs} ms mean`);
     expect(body).toContain("NVIDIA/aicr#3342");
+    expect(body).toContain("redhat-et/ripwire#1070");
     expect(body).toContain("https://csy20.me/ring.json");
     expect(body).not.toContain("xevrion/breakscale#74");
   });

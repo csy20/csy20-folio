@@ -4,6 +4,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { config } from "@/config";
 import {
+  curatedContributionNotes,
   describeContributionTimeline,
   formatContributionDate,
   getContributionDate,
@@ -18,6 +19,7 @@ import { SoundContext } from "@/dock/useSound";
 import { prefersReducedMotion } from "./motion";
 
 const featuredContributionUrls = [
+  "https://github.com/redhat-et/ripwire/pull/1070",
   "https://github.com/NVIDIA/aicr/pull/3342",
   "https://dart-review.googlesource.com/c/sdk/+/575740",
   "https://dart-review.googlesource.com/c/sdk/+/558101",
@@ -38,6 +40,25 @@ const featuredContributions = featuredContributionUrls.map((url) => {
 const moreContributions = mergedContributions.filter(
   (record) => !featuredContributionSet.has(record.url),
 );
+
+function openContributionByDomId(domId: string): boolean {
+  const inMore = moreContributions.some(
+    (record) => getContributionDomId(record) === domId,
+  );
+  if (inMore) {
+    const moreDetails = document.getElementById(
+      "more-contributions-details",
+    ) as HTMLDetailsElement | null;
+    if (moreDetails) moreDetails.open = true;
+  }
+  const target = document.getElementById(domId) as HTMLDetailsElement | null;
+  if (target) {
+    target.open = true;
+    target.scrollIntoView?.({ block: "nearest" });
+    return true;
+  }
+  return false;
+}
 
 const preferredRepoOrder = [
   "semantica-agi/semantica",
@@ -168,6 +189,7 @@ function ContributionList({
       {records.map((record) => {
         const timeline = describeContributionTimeline(record);
         const isGerrit = isGerritContribution(record);
+        const note = curatedContributionNotes[record.url];
         return (
           <li key={record.url} className="draw-row border-t border-[var(--line)]">
             <details id={getContributionDomId(record)} className="group/pr">
@@ -206,6 +228,14 @@ function ContributionList({
                               ? " · same day"
                               : ` · after ${timeline.daysToMerge} ${timeline.daysToMerge === 1 ? "day" : "days"}`
                             : null}
+                        </dd>
+                      </>
+                    ) : null}
+                    {note ? (
+                      <>
+                        <dt className="text-[var(--ink-faint)]">Context</dt>
+                        <dd className="max-w-[60ch] font-sans text-[13px] leading-5 text-[var(--ink-soft)]">
+                          {note}
                         </dd>
                       </>
                     ) : null}
@@ -388,6 +418,7 @@ export function ContributionExplorer() {
   const [selectedRepo, setSelectedRepo] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "graph">("list");
   const scopeRef = useRef<HTMLDivElement>(null);
+  const pendingHashRef = useRef<string | null>(null);
   const sound = useContext(SoundContext);
 
   const selectRepoWithTransition = (nextRepo: string | null) => {
@@ -402,21 +433,14 @@ export function ContributionExplorer() {
       const hash = window.location.hash;
       if (!hash.startsWith("#pr-")) return;
       const domId = hash.slice(1);
-      const inMore = moreContributions.some(
-        (record) => getContributionDomId(record) === domId,
-      );
-      if (inMore) {
-        const moreDetails = document.getElementById(
-          "more-contributions-details",
-        ) as HTMLDetailsElement | null;
-        if (moreDetails) moreDetails.open = true;
-      }
-      const target = document.getElementById(
-        domId,
-      ) as HTMLDetailsElement | null;
-      if (target) {
-        target.open = true;
-        target.scrollIntoView?.({ block: "nearest" });
+      if (!openContributionByDomId(domId)) {
+        const matchingRecord = mergedContributions.find(
+          (record) => getContributionDomId(record) === domId,
+        );
+        if (matchingRecord) {
+          pendingHashRef.current = domId;
+          setSelectedRepo(null);
+        }
       }
     };
 
@@ -424,6 +448,13 @@ export function ContributionExplorer() {
     window.addEventListener("hashchange", syncPrHash);
     return () => window.removeEventListener("hashchange", syncPrHash);
   }, []);
+
+  useEffect(() => {
+    if (selectedRepo !== null || !pendingHashRef.current) return;
+    const domId = pendingHashRef.current;
+    pendingHashRef.current = null;
+    openContributionByDomId(domId);
+  }, [selectedRepo]);
 
   const filteredContributions = selectedRepo
     ? mergedContributions.filter((record) => record.repository === selectedRepo)

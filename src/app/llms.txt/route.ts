@@ -2,6 +2,7 @@ import { config } from "@/config";
 import { activityStats, activityTotal } from "@/data/activity";
 import {
   contributionSnapshotDate,
+  curatedContributionNotes,
   mergedContributions,
   mergedContributionSummary,
 } from "@/data/contributions";
@@ -72,8 +73,9 @@ function buildLlmsTxt(): string {
 
   lines.push("", "## Merged Upstream Open Source");
   for (const record of mergedContributions) {
+    const note = curatedContributionNotes[record.url];
     lines.push(
-      `- ${record.repository}#${record.number}: ${record.title} (${record.url})`,
+      `- ${record.repository}#${record.number}: ${record.title} (${record.url})${note ? ` — ${note}` : ""}`,
     );
   }
 

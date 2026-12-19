@@ -55,6 +55,12 @@ export const curatedContributionExclusions: Readonly<Record<string, string>> = {
     "Duplicate record from repository transfer to workersio/breakscale.",
 };
 
+// Provenance notes for maintainer-landed PRs whose author field differs from @csy20.
+export const curatedContributionNotes: Readonly<Record<string, string>> = {
+  "https://github.com/redhat-et/ripwire/pull/1070":
+    "Landed #1058 (opened 15 Dec 2026) with @csy20's two commits preserved and maintainer review fixes. Adds .zig indexing via vendored tree-sitter-zig; 510/540 Zig stdlib 0.15.1 files parse clean (+1.00% binary).",
+};
+
 export function getContributionStatus(record: {
   state: string;
   mergedAt: string | null;

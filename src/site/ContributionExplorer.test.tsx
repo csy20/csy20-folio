@@ -145,4 +145,37 @@ describe("ContributionExplorer", () => {
       screen.getByRole("link", { name: /NVIDIA\/aicr ↗/i }),
     ).toBeInTheDocument();
   });
+
+  it("features ripwire#1070 with provenance context and clears active filters on PR hash jumps", () => {
+    render(<ContributionExplorer />);
+
+    expect(
+      screen.getByRole("button", { name: /redhat-et\/ripwire/i }),
+    ).toHaveTextContent("redhat-et/ripwire2");
+    expect(
+      screen.getByText(
+        "feat(zig): Zig language support, Step 1 (from #1058 by @csy20)",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Landed #1058/i)).toBeInTheDocument();
+
+    const cogneePill = screen.getByRole("button", {
+      name: /topoteretes\/cognee/i,
+    });
+    fireEvent.click(cogneePill);
+    expect(cogneePill).toHaveAttribute("aria-pressed", "true");
+
+    window.history.replaceState(null, "", "#pr-redhat-et-ripwire-1070");
+    fireEvent(window, new Event("hashchange"));
+
+    const target = document.getElementById(
+      "pr-redhat-et-ripwire-1070",
+    ) as HTMLDetailsElement | null;
+    expect(target?.open).toBe(true);
+    expect(cogneePill).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(cogneePill);
+    expect(cogneePill).toHaveAttribute("aria-pressed", "true");
+    window.history.replaceState(null, "", window.location.pathname);
+  });
 });
