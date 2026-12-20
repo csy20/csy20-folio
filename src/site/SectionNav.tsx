@@ -87,7 +87,7 @@ export function SectionNav() {
           }}
           href={`#${link.id}`}
           aria-current={active === link.id ? "location" : undefined}
-          className={`page-link border-b border-transparent pb-0.5 text-[12.5px] text-[var(--ink-faint)] transition-colors duration-150 aria-[current=location]:text-[var(--ink)] sm:text-[13px] ${
+          className={`page-link press border-b border-transparent pb-0.5 text-[12px] text-[var(--ink-faint)] transition-colors duration-150 aria-[current=location]:text-[var(--ink)] sm:text-[13px] ${
             indicator.visible
               ? ""
               : "aria-[current=location]:border-[var(--accent)]"
@@ -107,7 +107,7 @@ export function SectionNav() {
       ))}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-0 left-0 h-[1.5px] origin-left bg-[color-mix(in_srgb,var(--accent)_28%,transparent)] transition-[transform,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+        className="pointer-events-none absolute bottom-0 left-0 h-[1.5px] origin-left bg-[color-mix(in_srgb,var(--accent)_28%,transparent)] transition-[transform,opacity] duration-[var(--dur-std)] ease-[var(--ease-out)] motion-reduce:transition-none"
         style={{
           width: "1px",
           opacity: indicator.visible ? 1 : 0,

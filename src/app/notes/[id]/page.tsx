@@ -14,9 +14,11 @@ import {
 } from "@/data/siteContent";
 import { SocialDock } from "@/dock/SocialDock";
 import { AgentRuntimeInspector } from "@/site/AgentRuntimeInspector";
+import { ArchitectureDiagram } from "@/site/ArchitectureDiagram";
 import { BytewiseCacheStrip, NenEnvelopeMeter } from "@/site/CardVisualizers";
 import { IndiaClock } from "@/site/IndiaClock";
 import { PipelineSchematic } from "@/site/PipelineSchematic";
+import { ProjectTimeline } from "@/site/ProjectTimeline";
 import { ScrollProgress } from "@/site/ScrollProgress";
 import { SiteNetwork } from "@/site/SiteNetwork";
 
@@ -234,6 +236,9 @@ export default async function EngineeringNotePage({
             <a href="#note-tradeoffs" className="page-link hover:text-[var(--accent)]">
               Trade-offs
             </a>
+            <a href="#note-history" className="page-link hover:text-[var(--accent)]">
+              History
+            </a>
           </nav>
 
           {id === "speech-relay" ? (
@@ -351,26 +356,15 @@ export default async function EngineeringNotePage({
               <h2 className="font-mono text-[11px] tracking-[0.08em] text-[var(--ink-faint)] uppercase">
                 Data &amp; execution flow
               </h2>
-              <ol className="mt-3 flex flex-wrap items-center gap-2 font-mono text-[11.5px] text-[var(--ink-soft)]">
-                {(resolved.kind === "case-study"
-                  ? resolved.study.deepDive
-                  : resolved.spotlight.deepDive
-                ).flow.map((step, index, arr) => (
-                  <li key={step} className="inline-flex items-center gap-2">
-                    <span className="rounded-md border border-[var(--line)] bg-[var(--logo-well)] px-2.5 py-1 text-[var(--ink)]">
-                      {step}
-                    </span>
-                    {index < arr.length - 1 ? (
-                      <span
-                        aria-hidden="true"
-                        className="text-[var(--ink-faint)]"
-                      >
-                        →
-                      </span>
-                    ) : null}
-                  </li>
-                ))}
-              </ol>
+              <ArchitectureDiagram
+                title={resolved.project.title}
+                flow={
+                  (resolved.kind === "case-study"
+                    ? resolved.study.deepDive
+                    : resolved.spotlight.deepDive
+                  ).flow
+                }
+              />
             </div>
 
             <div id="note-tradeoffs" className="scroll-mt-20">
@@ -396,6 +390,7 @@ export default async function EngineeringNotePage({
                 ))}
               </ul>
             </div>
+            <ProjectTimeline noteId={id} />
           </section>
 
           <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--line)] pt-5">

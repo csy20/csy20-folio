@@ -13,6 +13,14 @@ html {
 }
 
 :root {
+  /* Motion system: durations + curves shared by every interaction. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --dur-press: 100ms;
+  --dur-hover: 180ms;
+  --dur-std: 240ms;
+  --dur-layout: 340ms;
+  --dur-dialog: 380ms;
   color-scheme: light;
   --page-bg: #f6f5f1;
   --ink: #191a1b;
@@ -85,6 +93,215 @@ summary:focus-visible {
   outline-offset: 2px;
 }
 
+/* Press feedback: a short compression on every button-like control. */
+.folio-btn,
+.press {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+  transition-duration: var(--dur-hover);
+  transition-timing-function: var(--ease-out);
+}
+
+.folio-btn:active:not(:disabled),
+.press:active {
+  transform: scale(0.965);
+  transition-duration: var(--dur-press);
+}
+
+/* Section targets glow briefly when a statistic sends the visitor there. */
+@keyframes target-flash {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent);
+  }
+  25% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 38%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 0%, transparent);
+  }
+}
+
+.is-target-flash {
+  border-radius: 1rem;
+  animation: target-flash 1500ms var(--ease-out) both;
+}
+
+/* Hero statistic illustrations: only visible (and only animating) on hover/focus/press. */
+.stat-viz {
+  opacity: 0;
+  transition: opacity var(--dur-hover) var(--ease-out);
+}
+
+.stat-link:hover .stat-viz,
+.stat-link:focus-visible .stat-viz,
+.stat-link:active .stat-viz {
+  opacity: 1;
+}
+
+.stat-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.stat-pop {
+  opacity: 0;
+  transform: scale(0.3);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.stat-pop-fade {
+  opacity: 0;
+}
+
+.stat-flow {
+  stroke-dasharray: 5 95;
+  stroke-dashoffset: 0;
+  opacity: 0;
+}
+
+.stat-swap {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .stat-swap {
+    display: grid;
+  }
+}
+
+.stat-swap > * {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--dur-hover) var(--ease-out),
+    transform var(--dur-hover) var(--ease-out);
+}
+
+.stat-swap-b {
+  opacity: 0;
+  transform: translateY(3px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes stat-draw {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes stat-pop {
+    60% {
+      transform: scale(1.25);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes stat-fade {
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes stat-flow {
+    0% {
+      stroke-dashoffset: 0;
+      opacity: 0.9;
+    }
+    100% {
+      stroke-dashoffset: -100;
+      opacity: 0.9;
+    }
+  }
+
+  @keyframes stat-wave-breathe {
+    0%,
+    100% {
+      transform: scaleY(1);
+    }
+    50% {
+      transform: scaleY(0.78);
+    }
+  }
+
+  .stat-link:hover .stat-draw,
+  .stat-link:focus-visible .stat-draw,
+  .stat-link:active .stat-draw {
+    animation: stat-draw 720ms var(--ease-out) var(--d, 0ms) forwards;
+  }
+
+  .stat-link:hover .stat-wave,
+  .stat-link:focus-visible .stat-wave {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation:
+      stat-draw 720ms var(--ease-out) forwards,
+      stat-wave-breathe 1400ms ease-in-out 720ms infinite;
+  }
+
+  .stat-link:hover .stat-pop,
+  .stat-link:focus-visible .stat-pop,
+  .stat-link:active .stat-pop {
+    animation: stat-pop 300ms var(--ease-spring) var(--d, 0ms) forwards;
+  }
+
+  .stat-link:hover .stat-pop-fade,
+  .stat-link:focus-visible .stat-pop-fade,
+  .stat-link:active .stat-pop-fade {
+    animation: stat-fade 240ms var(--ease-out) 620ms forwards;
+  }
+
+  .stat-link:hover .stat-flow,
+  .stat-link:focus-visible .stat-flow {
+    animation: stat-flow 1500ms linear var(--d, 0ms) infinite;
+  }
+
+  @keyframes merge-pulse {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--pr) 55%, transparent);
+    }
+    100% {
+      box-shadow: 0 0 0 6px color-mix(in srgb, var(--pr) 0%, transparent);
+    }
+  }
+
+  html.is-merge-pulse [data-merged-pr="true"] {
+    animation: merge-pulse 900ms var(--ease-out) 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat-link:hover .stat-draw,
+  .stat-link:focus-visible .stat-draw,
+  .stat-link:active .stat-draw {
+    stroke-dashoffset: 0;
+  }
+
+  .stat-link:hover .stat-pop,
+  .stat-link:focus-visible .stat-pop,
+  .stat-link:active .stat-pop,
+  .stat-link:hover .stat-pop-fade,
+  .stat-link:focus-visible .stat-pop-fade {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.stat-link:hover .stat-swap-a,
+.stat-link:focus-visible .stat-swap-a,
+.stat-link:active .stat-swap-a {
+  opacity: 0;
+  transform: translateY(-3px);
+}
+
+.stat-link:hover .stat-swap-b,
+.stat-link:focus-visible .stat-swap-b,
+.stat-link:active .stat-swap-b {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 .site-header {
   border-bottom: 1px solid transparent;
   backdrop-filter: blur(12px);
@@ -152,6 +369,28 @@ html.is-theme-transitioning::view-transition-old(root) {
 
 html.is-theme-transitioning::view-transition-new(root) {
   z-index: 2;
+}
+
+/* Prevent duplicate view-transition-name between card and open modal dialog */
+html[data-note-open="speech-relay"] [id="speech-relay"] .work-logo,
+html[data-note-open="speech-relay"] [id="speech-relay"] .work-title,
+html[data-note-open="02-os"] [id="02-os"] .work-logo,
+html[data-note-open="02-os"] [id="02-os"] .work-title,
+html[data-note-open="bytewise"] [id="bytewise"] .work-logo,
+html[data-note-open="bytewise"] [id="bytewise"] .work-title,
+html[data-note-open="nen"] [id="nen"] .work-logo,
+html[data-note-open="nen"] [id="nen"] .work-title {
+  view-transition-name: none !important;
+}
+
+html.is-theme-fallback body,
+html.is-theme-fallback .work-card,
+html.is-theme-fallback .site-header,
+html.is-theme-fallback .dock-shell {
+  transition:
+    background-color 240ms var(--ease-out),
+    color 240ms var(--ease-out),
+    border-color 240ms var(--ease-out) !important;
 }
 
 .folio-dialog,
@@ -222,7 +461,7 @@ dialog:modal {
   @media (prefers-reduced-motion: no-preference) {
     @keyframes reveal-up {
       from {
-        opacity: 0;
+        opacity: 0.82;
         transform: translateY(10px);
       }
       to {
@@ -522,7 +761,9 @@ details[open] > .show-all-panel > div {
   }
 
   .activity-cell {
-    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition:
+      transform 140ms var(--ease-out),
+      opacity 220ms var(--ease-out);
   }
 
   .activity-cell:hover,
@@ -530,6 +771,144 @@ details[open] > .show-all-panel > div {
     position: relative;
     z-index: 2;
     transform: scale(1.38);
+  }
+
+  @keyframes constellation-flow {
+    from {
+      stroke-dashoffset: 14;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  .constellation-edge-active {
+    stroke-dasharray: 4 3;
+    animation: constellation-flow 0.9s linear infinite;
+  }
+
+  @keyframes constellation-node-in {
+    from {
+      opacity: 0;
+      transform: scale(0.75);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  .constellation-node-enter {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: constellation-node-in 320ms var(--ease-spring) var(--d, 0ms) both;
+  }
+
+  @keyframes note-swap-next {
+    from {
+      opacity: 0;
+      transform: translateX(14px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes note-swap-prev {
+    from {
+      opacity: 0;
+      transform: translateX(-14px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  .note-panel-next {
+    animation: note-swap-next 240ms var(--ease-out) both;
+  }
+
+  .note-panel-prev {
+    animation: note-swap-prev 240ms var(--ease-out) both;
+  }
+
+  @keyframes count-pop {
+    0% {
+      transform: scale(1);
+    }
+    40% {
+      transform: scale(1.16);
+      color: var(--accent);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  .is-count-pulse {
+    display: inline-block;
+    animation: count-pop 380ms var(--ease-spring) both;
+  }
+
+  @keyframes arch-pulse {
+    from {
+      stroke-dashoffset: 24;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  .arch-edge-active {
+    stroke-dasharray: 6 6;
+    animation: arch-pulse 0.85s linear infinite;
+  }
+
+  @keyframes palette-in {
+    from {
+      opacity: 0;
+      transform: translateY(-8px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  .palette-panel[open] {
+    animation: palette-in 190ms var(--ease-out) both;
+  }
+
+  @keyframes panel-reveal {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .panel-reveal {
+    animation: panel-reveal 200ms var(--ease-out) both;
+  }
+
+  @keyframes pr-story-step-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .pr-story-step-in {
+    animation: pr-story-step-in 220ms var(--ease-out) both;
   }
 
   @supports (animation-timeline: view()) {
@@ -565,8 +944,7 @@ details[open] > .show-all-panel > div {
 }
 
 .portrait-tilt {
-  transform: perspective(640px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: perspective(640px) translate3d(var(--tx, 0px), var(--ty, 0px), 0) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
   will-change: transform;
 }
 
@@ -869,12 +1247,22 @@ details[open] > .show-all-panel > div {
 @media (prefers-reduced-motion: reduce) {
   .clock-colon { animation: none !important; }
   .clock-second { transition: none !important; }
+  .is-target-flash,
   .clock-digit-roll,
   .tz-popover,
   .cal-popover,
   .repo-row-enter,
   .copy-ripple::after,
-  .draw-row::before {
+  .draw-row::before,
+  .constellation-edge-active,
+  .constellation-node-enter,
+  .note-panel-next,
+  .note-panel-prev,
+  .is-count-pulse,
+  .arch-edge-active,
+  .palette-panel[open],
+  .panel-reveal,
+  .pr-story-step-in {
     animation: none !important;
   }
   .pill-indicator,

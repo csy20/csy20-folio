@@ -16,7 +16,9 @@ import {
   summarizeMergeTurnaround,
 } from "@/data/contributions";
 import { SoundContext } from "@/dock/useSound";
-import { prefersReducedMotion } from "./motion";
+import { FOCUS_REPO_EVENT } from "./events";
+import { prefersReducedMotion, useValuePulse } from "./motion";
+import { getContributionStory, PrStoryReplay } from "./PrStoryReplay";
 
 const featuredContributionUrls = [
   "https://github.com/redhat-et/ripwire/pull/1070",
@@ -157,6 +159,9 @@ function TurnaroundBar({
   const summary = summarizeMergeTurnaround(records);
   const monthly = buildMonthlySparkline(records);
   const maxMonth = Math.max(1, ...monthly.map((m) => m.count));
+  const samePulsing = useValuePulse(summary.sameDay);
+  const weekPulsing = useValuePulse(summary.withinWeek);
+  const longerPulsing = useValuePulse(summary.longer);
   if (summary.total === 0) return null;
 
   const samePct = (summary.sameDay / summary.total) * 100;
@@ -172,7 +177,7 @@ function TurnaroundBar({
         <span className="text-[var(--ink-soft)]">Merge velocity</span>
         <span className="inline-flex items-center gap-1.5 tabular-nums">
           <span aria-hidden="true" className="size-1.5 rounded-full bg-[var(--pr)]" />
-          <strong className="font-medium text-[var(--ink)]">
+          <strong className={`font-medium text-[var(--ink)] ${samePulsing ? "is-count-pulse" : ""}`}>
             {summary.sameDay}
           </strong>{" "}
           same-day
@@ -182,7 +187,7 @@ function TurnaroundBar({
             aria-hidden="true"
             className="size-1.5 rounded-full bg-[color-mix(in_srgb,var(--pr)_55%,transparent)]"
           />
-          <strong className="font-medium text-[var(--ink)]">
+          <strong className={`font-medium text-[var(--ink)] ${weekPulsing ? "is-count-pulse" : ""}`}>
             {summary.withinWeek}
           </strong>{" "}
           1–7d
@@ -193,7 +198,7 @@ function TurnaroundBar({
               aria-hidden="true"
               className="size-1.5 rounded-full bg-[color-mix(in_srgb,var(--ink)_25%,transparent)]"
             />
-            <strong className="font-medium text-[var(--ink)]">
+            <strong className={`font-medium text-[var(--ink)] ${longerPulsing ? "is-count-pulse" : ""}`}>
               {summary.longer}
             </strong>{" "}
             &gt;7d
@@ -267,6 +272,7 @@ function ContributionList({
         const timeline = describeContributionTimeline(record);
         const isGerrit = isGerritContribution(record);
         const note = curatedContributionNotes[record.url];
+        const story = getContributionStory(record.url);
         return (
           <li key={record.url} className="draw-row border-t border-[var(--line)]">
             <details id={getContributionDomId(record)} className="group/pr">
@@ -317,6 +323,12 @@ function ContributionList({
                       </>
                     ) : null}
                   </dl>
+                  {story ? (
+                    <PrStoryReplay
+                      stages={story}
+                      repoLabel={`${record.repository}#${record.number}`}
+                    />
+                  ) : null}
                   <a
                     href={record.url}
                     target="_blank"
@@ -383,9 +395,8 @@ function ContributionConstellation({
               y2={y}
               stroke={active ? "var(--pr)" : "var(--line)"}
               strokeWidth={active ? 1.8 : 1.1}
-              strokeDasharray={active ? "4 3" : undefined}
-              opacity={dimmed ? 0.35 : 1}
-              className="transition-all duration-200"
+              opacity={dimmed ? 0.25 : 1}
+              className={`transition-all duration-200 ${active ? "constellation-edge-active" : ""}`}
             />
           );
         })}
@@ -456,9 +467,11 @@ function ContributionConstellation({
                   onSelectRepo(active ? null : item.repository);
                 }
               }}
-              opacity={dimmed ? 0.45 : 1}
-              className="constellation-node cursor-pointer transition-opacity duration-200 focus:outline-none"
+              opacity={dimmed ? 0.42 : 1}
+              style={{ ["--d" as string]: `${index * 45}ms` }}
+              className="constellation-node constellation-node-enter cursor-pointer transition-opacity duration-200 focus:outline-none"
             >
+              <circle cx={x} cy={y} r={Math.max(22, radius + 8)} fill="transparent" />
               <circle
                 cx={x}
                 cy={y}
@@ -557,7 +570,25 @@ export function ContributionExplorer() {
     runScopedTransition(scopeRef.current, () => {
       setSelectedRepo(nextRepo);
     });
+    window.dispatchEvent(
+      new CustomEvent(FOCUS_REPO_EVENT, {
+        detail: { repository: nextRepo, source: "explorer" },
+      }),
+    );
   };
+
+  useEffect(() => {
+    const onExternalFocusRepo = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{ repository?: string | null; source?: string }>
+      ).detail;
+      if (detail?.source === "explorer") return;
+      const nextRepo = detail?.repository ?? null;
+      setSelectedRepo(nextRepo);
+    };
+    window.addEventListener(FOCUS_REPO_EVENT, onExternalFocusRepo);
+    return () => window.removeEventListener(FOCUS_REPO_EVENT, onExternalFocusRepo);
+  }, []);
 
   useEffect(() => {
     const syncPrHash = () => {

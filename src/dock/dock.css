@@ -89,14 +89,16 @@
   height: 64px;
   font-family: var(--font-geist-sans), sans-serif;
   transition:
-    opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-html:has(.folio-dialog[open]) .dock-shell {
+.dock-shell[data-retracted="true"],
+html:has(.folio-dialog[open]) .dock-shell,
+html[data-palette="open"] .dock-shell {
   opacity: 0;
   pointer-events: none;
-  transform: translateX(-50%) translateY(24px);
+  transform: translateX(-50%) translateY(calc(100% + 26px)) scale(0.96);
 }
 
 .dock-item {
@@ -132,19 +134,21 @@ html:has(.folio-dialog[open]) .dock-shell {
   position: absolute;
   bottom: calc(100% + 18px);
   left: 50%;
-  transform: translateX(-50%) translateY(3px);
-  padding: 7px 10px;
+  transform: translateX(-50%) translateY(5px) scale(0.94);
+  transform-origin: bottom center;
+  padding: 6px 9px;
   white-space: nowrap;
-  border-radius: 5px;
+  border-radius: 6px;
   color: var(--bg-primary);
   background: var(--text-primary);
   font-family: var(--font-geist-sans), sans-serif;
   font-size: 12px;
+  box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.45);
   pointer-events: none;
   opacity: 0;
   transition:
-    opacity 0.15s,
-    transform 0.15s;
+    opacity 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 190ms cubic-bezier(0.34, 1.4, 0.64, 1);
 }
 
 .dock-item:focus-visible {
@@ -153,23 +157,25 @@ html:has(.folio-dialog[open]) .dock-shell {
 
 .dock-item:first-child .dock-tooltip {
   left: 0;
-  transform: translateY(3px);
+  transform-origin: bottom left;
+  transform: translateY(5px) scale(0.94);
 }
 
 .dock-item:last-child .dock-tooltip {
   left: auto;
   right: 0;
-  transform: translateY(3px);
+  transform-origin: bottom right;
+  transform: translateY(5px) scale(0.94);
 }
 
 .dock-item:focus-visible .dock-tooltip {
   opacity: 1;
-  transform: translateX(-50%) translateY(0);
+  transform: translateX(-50%) translateY(0) scale(1);
 }
 
 .dock-item:first-child:focus-visible .dock-tooltip,
 .dock-item:last-child:focus-visible .dock-tooltip {
-  transform: translateY(0);
+  transform: translateY(0) scale(1);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -180,12 +186,12 @@ html:has(.folio-dialog[open]) .dock-shell {
 
   .dock-item:hover .dock-tooltip {
     opacity: 1;
-    transform: translateX(-50%) translateY(0);
+    transform: translateX(-50%) translateY(0) scale(1);
   }
 
   .dock-item:first-child:hover .dock-tooltip,
   .dock-item:last-child:hover .dock-tooltip {
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 

@@ -104,16 +104,43 @@ function persistThemeChoice(next: Theme) {
   window.dispatchEvent(new Event(themeEvent));
 }
 
-function transitionTheme(next: Theme, origin?: ThemeTransitionOrigin) {
+let themeFallbackTimer = 0;
+
+function resolveThemeOrigin(origin?: ThemeTransitionOrigin): ThemeTransitionOrigin | null {
+  if (origin) return origin;
+  if (typeof document === "undefined" || typeof window === "undefined") return null;
+  const toggle = document.querySelector<HTMLElement>('[data-theme-toggle="true"]');
+  if (toggle) {
+    const rect = toggle.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    }
+  }
+  return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+}
+
+function transitionTheme(next: Theme, explicitOrigin?: ThemeTransitionOrigin) {
   const doc = document as DocumentWithViewTransition;
+  const origin = resolveThemeOrigin(explicitOrigin);
+  const canReduce = prefersReducedMotion();
   const canAnimate =
     Boolean(origin) &&
     typeof doc.startViewTransition === "function" &&
     typeof document.documentElement.animate === "function" &&
-    !prefersReducedMotion();
+    !canReduce;
 
+  const root = document.documentElement;
   if (!canAnimate || !origin || !doc.startViewTransition) {
-    persistThemeChoice(next);
+    if (!canReduce && typeof window !== "undefined") {
+      root.classList.add("is-theme-fallback");
+      persistThemeChoice(next);
+      window.clearTimeout(themeFallbackTimer);
+      themeFallbackTimer = window.setTimeout(() => {
+        root.classList.remove("is-theme-fallback");
+      }, 280);
+    } else {
+      persistThemeChoice(next);
+    }
     return;
   }
 
@@ -123,7 +150,6 @@ function transitionTheme(next: Theme, origin?: ThemeTransitionOrigin) {
     Math.max(y, window.innerHeight - y),
   );
 
-  const root = document.documentElement;
   root.classList.add("is-theme-transitioning");
 
   try {
@@ -141,7 +167,7 @@ function transitionTheme(next: Theme, origin?: ThemeTransitionOrigin) {
             ],
           },
           {
-            duration: 420,
+            duration: 440,
             easing: "cubic-bezier(0.22, 1, 0.36, 1)",
             pseudoElement: "::view-transition-new(root)",
           },

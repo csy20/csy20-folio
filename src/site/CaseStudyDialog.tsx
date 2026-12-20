@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useRef, type MouseEvent } from "react";
+import Image from "next/image";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type PointerEvent,
+} from "react";
 import {
   getAdjacentNotes,
   resolveNote,
@@ -53,17 +60,41 @@ export function CaseStudyDialog({
   onNavigate?: (id: EngineeringNoteId) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const [navState, setNavState] = useState<{
+    prev: EngineeringNoteId | null;
+    direction: "none" | "next" | "prev";
+  }>({ prev: noteId, direction: "none" });
+
+  if (navState.prev !== noteId) {
+    let nextDirection: "none" | "next" | "prev" = "none";
+    if (navState.prev && noteId) {
+      const adj = getAdjacentNotes(navState.prev);
+      if (adj.nextId === noteId) nextDirection = "next";
+      else if (adj.prevId === noteId) nextDirection = "prev";
+    }
+    setNavState({ prev: noteId, direction: nextDirection });
+  }
+  const direction = navState.direction;
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (noteId) {
+      document.documentElement.setAttribute("data-note-open", noteId);
       openModalDialog(dialog);
       dialog.scrollTop = 0;
     } else {
+      document.documentElement.removeAttribute("data-note-open");
       closeModalDialog(dialog);
     }
   }, [noteId]);
+
+  useEffect(() => {
+    return () => {
+      document.documentElement.removeAttribute("data-note-open");
+    };
+  }, []);
 
   useEffect(() => {
     if (!noteId || !onNavigate) return;
@@ -103,6 +134,33 @@ export function CaseStudyDialog({
     if (clickedOutside) onClose();
   };
 
+  // Horizontal swipe gesture between notes on touch devices.
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse") return;
+    swipeStartRef.current = { x: event.clientX, y: event.clientY };
+  };
+
+  const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    if (!swipeStartRef.current || !adjacent || !onNavigate) return;
+    const dx = event.clientX - swipeStartRef.current.x;
+    const dy = event.clientY - swipeStartRef.current.y;
+    swipeStartRef.current = null;
+    if (Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (dx < 0) {
+        onNavigate(adjacent.nextId);
+      } else {
+        onNavigate(adjacent.prevId);
+      }
+    }
+  };
+
+  const animClass =
+    direction === "next"
+      ? "note-panel-next"
+      : direction === "prev"
+        ? "note-panel-prev"
+        : "";
+
   return (
     <dialog
       ref={dialogRef}
@@ -113,30 +171,59 @@ export function CaseStudyDialog({
       className="folio-dialog m-auto max-h-[90dvh] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl shadow-2xl max-sm:mb-0 max-sm:mt-auto max-sm:max-h-[88dvh] max-sm:w-full max-sm:max-w-none max-sm:rounded-t-2xl max-sm:rounded-b-none"
     >
       {resolved ? (
-        <div className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-5">
+        <div
+          key={noteId ?? "empty"}
+          onPointerDown={handlePointerDown}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={() => {
+            swipeStartRef.current = null;
+          }}
+          className={`p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-5 ${animClass}`}
+        >
           <div
             aria-hidden="true"
             className="mx-auto mb-3.5 h-1 w-9 rounded-full bg-[var(--line)] sm:hidden"
           />
           <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="font-mono text-[11px] tracking-[0.08em] text-[var(--ink-faint)] uppercase">
-                {resolved.kind === "case-study"
-                  ? resolved.study.category
-                  : resolved.project.eyebrow}
-              </p>
-              <h2
-                id="case-study-dialog-title"
-                className="mt-1 text-[1.45rem] font-medium tracking-[-0.03em] text-[var(--ink)]"
-              >
-                {resolved.project.title}
-              </h2>
+            <div className="flex min-w-0 items-center gap-3.5">
+              {resolved.project.logo ? (
+                <Image
+                  src={resolved.project.logo}
+                  alt=""
+                  width={64}
+                  height={64}
+                  style={{
+                    viewTransitionName: `note-logo-${resolved.project.slug}`,
+                  }}
+                  className={`work-logo h-10 w-10 shrink-0 rounded-[0.8rem] object-contain ${
+                    resolved.project.logoWell === "white"
+                      ? "bg-white"
+                      : "bg-[var(--logo-well)]"
+                  }`}
+                />
+              ) : null}
+              <div className="min-w-0">
+                <p className="font-mono text-[11px] tracking-[0.08em] text-[var(--ink-faint)] uppercase">
+                  {resolved.kind === "case-study"
+                    ? resolved.study.category
+                    : resolved.project.eyebrow}
+                </p>
+                <h2
+                  id="case-study-dialog-title"
+                  style={{
+                    viewTransitionName: `note-title-${resolved.project.slug}`,
+                  }}
+                  className="mt-0.5 text-[1.45rem] font-medium tracking-[-0.03em] text-[var(--ink)]"
+                >
+                  {resolved.project.title}
+                </h2>
+              </div>
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close engineering notes"
-              className="folio-btn cursor-pointer rounded-lg border border-[var(--line)] bg-[var(--card)] px-2.5 py-1 font-mono text-[11px] text-[var(--ink-faint)] transition-colors hover:text-[var(--ink)]"
+              className="folio-btn shrink-0 cursor-pointer rounded-lg border border-[var(--line)] bg-[var(--card)] px-2.5 py-1 font-mono text-[11px] text-[var(--ink-faint)] transition-colors hover:text-[var(--ink)]"
             >
               <span className="[@media(pointer:coarse)]:hidden">Esc</span>
               <span className="hidden [@media(pointer:coarse)]:inline">
@@ -236,9 +323,15 @@ export function CaseStudyDialog({
                   href={link.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="page-link text-[13px] font-medium text-[var(--ink)] underline-offset-4 hover:underline"
+                  className="page-link group/ext text-[13px] font-medium text-[var(--ink)] underline-offset-4 hover:underline"
                 >
-                  {link.label} ↗
+                  {link.label}{" "}
+                  <span
+                    aria-hidden="true"
+                    className="inline-block transition-transform duration-150 group-hover/ext:translate-x-[1px] group-hover/ext:-translate-y-[1px]"
+                  >
+                    ↗
+                  </span>
                 </a>
               ))}
             </div>

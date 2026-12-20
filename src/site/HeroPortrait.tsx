@@ -1,14 +1,40 @@
 "use client";
 
-import { useRef, type PointerEvent } from "react";
+import { useEffect, useRef, type PointerEvent } from "react";
 import { portraits } from "@/data/siteContent";
-import { usePrefersReducedMotion } from "./motion";
+import { createSpring2D, usePrefersReducedMotion } from "./motion";
+
+/** Maximum tilt in degrees and subtle parallax shift in px; the portrait should lean, never swing. */
+const MAX_TILT = 4;
+const MAX_SHIFT = 2.5;
 
 export function HeroPortrait() {
   const reduced = usePrefersReducedMotion();
   const frameRef = useRef<HTMLDivElement>(null);
+  const springRef = useRef<ReturnType<typeof createSpring2D> | null>(null);
+
+  useEffect(() => {
+    const node = frameRef.current;
+    if (!node) return;
+    const spring = createSpring2D(
+      (rx, ry) => {
+        node.style.setProperty("--rx", `${rx.toFixed(3)}deg`);
+        node.style.setProperty("--ry", `${ry.toFixed(3)}deg`);
+        // Subtle parallax shift coupled to the same spring for cohesive motion.
+        node.style.setProperty("--tx", `${((ry / MAX_TILT) * MAX_SHIFT).toFixed(2)}px`);
+        node.style.setProperty("--ty", `${((-rx / MAX_TILT) * MAX_SHIFT).toFixed(2)}px`);
+      },
+      { stiffness: 210, damping: 14 },
+    );
+    springRef.current = spring;
+    return () => {
+      spring.destroy();
+      springRef.current = null;
+    };
+  }, []);
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    // Pointer-dependent effects are mouse-only; touch never tilts.
     if (reduced || event.pointerType !== "mouse") return;
     const node = frameRef.current;
     if (!node) return;
@@ -16,17 +42,14 @@ export function HeroPortrait() {
     if (rect.width === 0 || rect.height === 0) return;
     const nx = (event.clientX - rect.left) / rect.width - 0.5;
     const ny = (event.clientY - rect.top) / rect.height - 0.5;
-    node.style.setProperty("--rx", `${(-ny * 9).toFixed(2)}deg`);
-    node.style.setProperty("--ry", `${(nx * 9).toFixed(2)}deg`);
+    springRef.current?.set(-ny * 2 * MAX_TILT, nx * 2 * MAX_TILT);
     node.style.setProperty("--px", `${((nx + 0.5) * 100).toFixed(1)}%`);
     node.style.setProperty("--py", `${((ny + 0.5) * 100).toFixed(1)}%`);
   };
 
   const handlePointerLeave = () => {
-    const node = frameRef.current;
-    if (!node) return;
-    node.style.setProperty("--rx", "0deg");
-    node.style.setProperty("--ry", "0deg");
+    // The spring overshoots slightly on its way home, like a real print.
+    springRef.current?.set(0, 0);
   };
 
   return (

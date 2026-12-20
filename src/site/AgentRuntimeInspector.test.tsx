@@ -28,4 +28,21 @@ describe("AgentRuntimeInspector", () => {
     expect(screen.getByText(/MCP get_context → fresh/i)).toBeInTheDocument();
     expect(screen.getByText("re-parsed")).toBeInTheDocument();
   });
+
+  it("lets visitors select another workspace file and inspect its illustrative git diff", () => {
+    vi.useFakeTimers();
+    render(<AgentRuntimeInspector />);
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Select agent-mcp/tools.rs for edit simulation",
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Simulate git edit" }));
+
+    expect(
+      screen.getByLabelText("Illustrative diff for agent-mcp/tools.rs"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("stale +9 -2")).toBeInTheDocument();
+  });
 });

@@ -3,13 +3,27 @@
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { speechRelayMetrics } from "@/data/siteContent";
 import { SoundContext } from "@/dock/useSound";
+import { SPEECH_TRACE_EVENT } from "./events";
+import { useInView } from "./motion";
 import { usePrefersReducedMotion } from "./Opening";
 
 const hops = ["Mic", "VAD", "ASR", "MT", "TTS", "WebRTC out"] as const;
-const PLAYBACK_RATE = 2; // 2x playback: 2505 ms trace in ~1.25 s; 4708 ms race in ~2.35 s
+
+/** Playback rates: 2x keeps the demo brisk, 1x replays the measured time as it happened. */
+const PLAYBACK_RATES = [2, 1] as const;
+
+/** Concise stage notes, taken from the Speech Relay engineering notes. */
+const hopNotes: Record<(typeof hops)[number], string> = {
+  Mic: "A 16 kHz microphone stream is captured in the browser and carried over WebRTC.",
+  VAD: "Silero-VAD marks utterance boundaries, so flushes follow speech instead of fixed windows.",
+  ASR: "faster-whisper (tiny/int8 in the CPU profile). One shared ASR stream fans out to every listener.",
+  MT: "English-to-Hindi translation (OPUS-MT in the CPU profile).",
+  TTS: "Streaming speech synthesis (edge-tts in the CPU profile).",
+  "WebRTC out": "The synthesized Hindi audio returns to each listener over WebRTC.",
+};
 
 export type LatencyLabMode = "trace" | "vad-race" | "live-vad";
-export const SPEECH_TRACE_EVENT = "csy20:run-speech-trace";
+export { SPEECH_TRACE_EVENT };
 
 function Arrow({ active, pulse }: { active: boolean; pulse: boolean }) {
   return (
@@ -61,6 +75,7 @@ function MobileConnector({ active }: { active: boolean }) {
 
 function LiveVadOscilloscope({ reduced }: { reduced: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const inView = useInView(canvasRef);
   const [source, setSource] = useState<"demo" | "mic">("demo");
   const [micStatus, setMicStatus] = useState<string>("synthetic voice burst · 0 server calls");
   const [speaking, setSpeaking] = useState(false);
@@ -235,7 +250,8 @@ function LiveVadOscilloscope({ reduced }: { reduced: boolean }) {
       ctx.stroke();
       ctx.restore();
 
-      if (!reduced) {
+      // Only keep drawing while the canvas is actually on screen.
+      if (!reduced && inView) {
         rafId = window.requestAnimationFrame(draw);
       }
     };
@@ -244,7 +260,7 @@ function LiveVadOscilloscope({ reduced }: { reduced: boolean }) {
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
     };
-  }, [reduced, source]);
+  }, [reduced, source, inView]);
 
   return (
     <div className="space-y-2 font-mono text-[11px]">
@@ -308,6 +324,8 @@ export function PipelineSchematic() {
   const [completed, setCompleted] = useState(false);
   const [simMs, setSimMs] = useState<number>(meanMs);
   const [activeHop, setActiveHop] = useState<number>(-1);
+  const [rate, setRate] = useState<(typeof PLAYBACK_RATES)[number]>(2);
+  const [selectedHop, setSelectedHop] = useState<number | null>(null);
 
   const rafRef = useRef<number>(0);
 
@@ -357,7 +375,7 @@ export function PipelineSchematic() {
       let vadLocked = false;
 
       const step = (now: number) => {
-        const nextSim = Math.min(durationMs, (now - start) * PLAYBACK_RATE);
+        const nextSim = Math.min(durationMs, (now - start) * rate);
         setSimMs(Math.round(nextSim));
 
         if (targetMode === "trace") {
@@ -389,7 +407,7 @@ export function PipelineSchematic() {
 
       rafRef.current = window.requestAnimationFrame(step);
     },
-    [emitHopSound, fixedWindowMs, meanMs, reduced, stopAnimation, vadMs],
+    [emitHopSound, fixedWindowMs, meanMs, rate, reduced, stopAnimation, vadMs],
   );
 
   useEffect(() => {
@@ -424,7 +442,13 @@ export function PipelineSchematic() {
   const vadWidthPct = (vadProgressMs / fixedWindowMs) * 100;
   const fixedWidthPct = (fixedProgressMs / fixedWindowMs) * 100;
   const vadFinished = (running && simMs >= vadMs) || (!running && (completed || simMs >= vadMs));
-  const runLabel = running ? "Running 2×…" : completed ? "Replay (2×)" : "Run (2×)";
+  const runLabel = running
+    ? `Running ${rate}×…`
+    : completed
+      ? `Replay (${rate}×)`
+      : `Run (${rate}×)`;
+  const traceProgress = running ? simMs / meanMs : completed ? 1 : 0;
+  const explainHop = selectedHop ?? (running && mode === "trace" ? activeHop : null);
   const modeIndex = mode === "trace" ? 0 : mode === "vad-race" ? 1 : 2;
 
   return (
@@ -484,6 +508,33 @@ export function PipelineSchematic() {
         </div>
 
         {mode !== "live-vad" ? (
+          <div className="flex shrink-0 items-center gap-1.5">
+            <div
+              role="group"
+              aria-label="Playback speed"
+              className="inline-flex rounded-md border border-[var(--line)] bg-[var(--card)] p-0.5 font-mono text-[10px]"
+            >
+              {PLAYBACK_RATES.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={rate === option}
+                  aria-label={option === 1 ? "1× real-time measured speed" : "2× brisk playback"}
+                  title={option === 1 ? "Play at actual measured speed" : "Play at 2× speed"}
+                  onClick={() => {
+                    playTickRef.current?.();
+                    setRate(option);
+                  }}
+                  className={`folio-btn cursor-pointer rounded px-1.5 py-0.5 tabular-nums transition-colors ${
+                    rate === option
+                      ? "bg-[var(--logo-well)] text-[var(--ink)]"
+                      : "text-[var(--ink-faint)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  {option}×
+                </button>
+              ))}
+            </div>
           <button
             type="button"
             onClick={() => runSimulation(mode)}
@@ -507,10 +558,12 @@ export function PipelineSchematic() {
             </svg>
             <span className="max-sm:sr-only">{runLabel}</span>
           </button>
+          </div>
         ) : null}
       </div>
 
       {mode === "trace" ? (
+        <>
         <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
           <ol className="grid w-full grid-cols-3 gap-1.5 font-mono text-[11px] text-[var(--ink-soft)] sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-0 sm:gap-y-2">
             {hops.map((hop, index) => {
@@ -519,17 +572,24 @@ export function PipelineSchematic() {
               const arrowActive = activeHop < 0 || activeHop > index;
               return (
                 <li key={hop} className="flex min-w-0 items-center gap-1 sm:gap-0">
-                  <span
-                    className={`flex-1 truncate rounded-md border px-1.5 py-1 text-center transition-colors duration-150 sm:flex-none sm:px-2 ${
+                  <button
+                    type="button"
+                    aria-pressed={selectedHop === index}
+                    aria-label={`${hop}: show stage note`}
+                    onClick={() => {
+                      playTickRef.current?.();
+                      setSelectedHop((current) => (current === index ? null : index));
+                    }}
+                    className={`folio-btn relative flex-1 cursor-pointer truncate rounded-md border px-1.5 py-1 text-center sm:flex-none sm:px-2 ${
                       isCurrent
                         ? "border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_16%,var(--card))] text-[var(--ink)]"
                         : isReached
                           ? "border-[color-mix(in_srgb,var(--accent)_55%,var(--line))] bg-[var(--card)] text-[var(--ink)]"
-                          : "border-[var(--line)] bg-[var(--card)]"
-                    }`}
+                          : "border-[var(--line)] bg-[var(--card)] hover:border-[var(--ink-faint)]"
+                    } ${selectedHop === index ? "ring-1 ring-[var(--accent)]" : ""}`}
                   >
                     {hop}
-                  </span>
+                  </button>
                   {index < hops.length - 1 ? (
                     <Arrow
                       active={arrowActive}
@@ -550,11 +610,37 @@ export function PipelineSchematic() {
             </span>
             <span className="order-1 text-[10px] tracking-[0.12em] text-[var(--ink-faint)] uppercase sm:order-2 sm:mt-1 sm:block">
               {running
-                ? `hop ${activeHop + 1}/${hops.length} · 2×`
+                ? `hop ${activeHop + 1}/${hops.length} · ${rate}×`
                 : "mean end to end"}
             </span>
           </div>
         </div>
+        <div
+          aria-hidden="true"
+          className={`relative mt-2.5 h-[2px] overflow-hidden rounded-full bg-[var(--line)] transition-opacity duration-200 ${
+            traceProgress > 0 ? "opacity-100" : "opacity-0"
+          }`}
+        >
+          <div
+            className="absolute inset-y-0 left-0 w-full origin-left bg-[var(--accent)]"
+            style={{ transform: `scaleX(${Math.min(1, traceProgress)})` }}
+          />
+        </div>
+        <p
+          aria-live="polite"
+          className="mt-2 min-h-[2.5rem] font-mono text-[10.5px] leading-5 text-[var(--ink-faint)] sm:min-h-[1.25rem]"
+        >
+          {explainHop !== null && explainHop >= 0 ? (
+            <>
+              <span className="text-[var(--accent)]">{hops[explainHop]}</span>
+              {" · "}
+              {hopNotes[hops[explainHop]]}
+            </>
+          ) : (
+            `Tap a stage for what it does. Stage windows are illustrative; only the ${meanMs.toLocaleString("en-US")} ms mean is measured end to end.`
+          )}
+        </p>
+        </>
       ) : mode === "vad-race" ? (
         <div className="space-y-2.5 font-mono text-[11px]">
           <div>
@@ -586,16 +672,44 @@ export function PipelineSchematic() {
                 {fixedProgressMs.toLocaleString("en-US")} ms
               </span>
             </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--card)]">
+            <div className="relative h-2 w-full overflow-hidden rounded-full bg-[var(--card)]">
               <div
                 className="h-full rounded-full bg-[var(--ink-faint)] opacity-60"
                 style={{ width: `${fixedWidthPct}%` }}
               />
+              <div
+                aria-hidden="true"
+                className={`absolute inset-y-0 right-0 rounded-r-full border-l border-dashed border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_28%,transparent)] transition-opacity duration-300 ${
+                  vadFinished ? "opacity-100" : "opacity-0"
+                }`}
+                style={{ width: `${100 - (vadMs / fixedWindowMs) * 100}%` }}
+              />
+              <span
+                aria-hidden="true"
+                className={`absolute inset-y-0 w-0.5 bg-[var(--accent)] transition-opacity duration-300 ${
+                  vadFinished ? "opacity-100" : "opacity-0"
+                }`}
+                style={{ left: `${(vadMs / fixedWindowMs) * 100}%` }}
+              />
+            </div>
+            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+              <p
+                aria-live="polite"
+                className={`text-[var(--accent)] transition-opacity duration-300 ${
+                  vadFinished ? "opacity-100" : "opacity-0"
+                }`}
+              >
+                {savedMs.toLocaleString("en-US")} ms of mean latency saved
+                {rate === 1 ? " · replayed at actual speed" : ""}
+              </p>
+              <span className="text-[10px] text-[var(--ink-faint)]">
+                Distinct from {meanMs.toLocaleString("en-US")} ms CPU profile
+              </span>
             </div>
           </div>
 
           <p className="pt-0.5 text-[10px] tracking-[0.08em] text-[var(--ink-faint)] uppercase">
-            Separate VAD comparison · 2× playback ({vadMs.toLocaleString("en-US")} ms vs{" "}
+            Separate VAD comparison · {rate}× playback ({vadMs.toLocaleString("en-US")} ms vs{" "}
             {fixedWindowMs.toLocaleString("en-US")} ms)
           </p>
         </div>

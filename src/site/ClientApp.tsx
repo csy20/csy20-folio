@@ -6,6 +6,7 @@ import {
   contributionSnapshotYear,
   mergedContributionSummary,
 } from "@/data/contributions";
+import { currentlyBuilding } from "@/data/currentlyBuilding";
 import {
   alsoProjects,
   featuredProjects,
@@ -21,12 +22,14 @@ import { ActivityCalendar } from "./ActivityCalendar";
 import { AgentRuntimeInspector } from "./AgentRuntimeInspector";
 import { BytewiseCacheStrip, NenEnvelopeMeter } from "./CardVisualizers";
 import { ContributionExplorer } from "./ContributionExplorer";
-import { CountUp } from "./CountUp";
+import { CurrentlyBuilding } from "./CurrentlyBuilding";
 import { HeroPortrait } from "./HeroPortrait";
+import { HeroStats } from "./HeroStats";
 import { IndiaClock } from "./IndiaClock";
 import {
   CopyEmailButton,
   FooterClientControls,
+  HeroAvailabilityLink,
   InteractiveOverlays,
   MagneticLink,
   OpenNoteButton,
@@ -299,7 +302,7 @@ export function ClientApp() {
         data-island="Sticky Nav · Scroll Hairline"
         className="site-header sticky top-0 z-40 bg-[color-mix(in_srgb,var(--page-bg)_88%,transparent)]"
       >
-        <div className="mx-auto flex w-full max-w-[48rem] items-center justify-between gap-2 px-6 py-3 text-[14px] sm:gap-3">
+        <div className="mx-auto flex w-full max-w-[48rem] items-center justify-between gap-2 px-4 py-3 text-[14px] sm:gap-3 sm:px-6">
           <a href="#hero" className="page-link shrink-0 font-medium tracking-[-0.02em]">
             csy20
           </a>
@@ -307,7 +310,7 @@ export function ClientApp() {
             <SectionNav />
             <ExternalLink
               href={resumeUrl}
-              className="page-link border-b border-transparent pb-0.5 text-[12.5px] text-[var(--ink-faint)] transition-colors sm:text-[13px]"
+              className="page-link press border-b border-transparent pb-0.5 text-[12px] text-[var(--ink-faint)] transition-colors max-[359px]:hidden sm:text-[13px]"
             >
               Resume
             </ExternalLink>
@@ -370,8 +373,7 @@ export function ClientApp() {
                   ↗
                 </span>
               </ExternalLink>
-              <a
-                href="#contact"
+              <HeroAvailabilityLink
                 className="page-link inline-flex items-center gap-2 font-mono text-[11.5px] text-[var(--ink-faint)] transition-colors hover:text-[var(--ink-soft)] sm:ml-auto"
               >
                 <span
@@ -379,60 +381,19 @@ export function ClientApp() {
                   className="status-dot-pulse relative h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]"
                 />
                 <span>{profile.availability}</span>
-              </a>
+              </HeroAvailabilityLink>
             </div>
-            <div
-              className="hero-stagger mt-8 grid grid-cols-3 gap-x-4 gap-y-5 sm:mt-10 sm:gap-x-6"
-              style={{ "--stagger": 3 } as CSSProperties}
-            >
-              <a
-                href="#speech-relay"
-                className="page-link group border-t border-[var(--line)] pt-3 transition-colors hover:border-[var(--accent)] focus-visible:border-[var(--accent)]"
-              >
-                <strong className="block font-mono text-[1.35rem] leading-none font-medium tracking-[-0.04em] tabular-nums text-[var(--ink)] transition-colors group-hover:text-[var(--accent)] sm:text-[1.8rem]">
-                  <CountUp
-                    to={speechRelayMetrics.vadComparison.reductionPercent}
-                    decimals={1}
-                  />
-                  %
-                </strong>
-                <span className="mt-1.5 block text-[12px] leading-4 font-medium text-[var(--ink-soft)] sm:text-[13px]">
-                  less latency
-                </span>
-                <span className="mt-1 hidden text-[12px] leading-5 text-[var(--ink-faint)] sm:block">
-                  Speech Relay · VAD vs fixed windows
-                </span>
-              </a>
-              <a
-                href="#open-source"
-                className="page-link group border-t border-[var(--line)] pt-3 transition-colors hover:border-[var(--accent)] focus-visible:border-[var(--accent)]"
-              >
-                <strong className="block font-mono text-[1.35rem] leading-none font-medium tracking-[-0.04em] tabular-nums text-[var(--ink)] transition-colors group-hover:text-[var(--accent)] sm:text-[1.8rem]">
-                  <CountUp to={mergedContributionSummary.merged} />
-                </strong>
-                <span className="mt-1.5 block text-[12px] leading-4 font-medium text-[var(--ink-soft)] sm:text-[13px]">
-                  <span className="sm:hidden">merged PRs</span>
-                  <span className="hidden sm:inline">merged upstream PRs</span>
-                </span>
-                <span className="mt-1 hidden text-[12px] leading-5 text-[var(--ink-faint)] sm:block">
-                  {mergedContributionSummary.repositories} repositories
-                </span>
-              </a>
-              <a
-                href={`#${playStoreProjects[0]?.slug ?? "projects"}`}
-                className="page-link group border-t border-[var(--line)] pt-3 transition-colors hover:border-[var(--accent)] focus-visible:border-[var(--accent)]"
-              >
-                <strong className="block font-mono text-[1.35rem] leading-none font-medium tracking-[-0.04em] tabular-nums text-[var(--ink)] transition-colors group-hover:text-[var(--accent)] sm:text-[1.8rem]">
-                  <CountUp to={playStoreProjects.length} />
-                </strong>
-                <span className="mt-1.5 block text-[12px] leading-4 font-medium text-[var(--ink-soft)] sm:text-[13px]">
-                  Google Play apps
-                </span>
-                <span className="mt-1 hidden text-[12px] leading-5 text-[var(--ink-faint)] sm:block">
-                  {playStoreProjectSummary}
-                </span>
-              </a>
-            </div>
+            <CurrentlyBuilding config={currentlyBuilding} />
+            <HeroStats
+              reductionPercent={speechRelayMetrics.vadComparison.reductionPercent}
+              fixedWindowMs={speechRelayMetrics.vadComparison.fixedWindowMs}
+              vadMs={speechRelayMetrics.vadComparison.vadMs}
+              merged={mergedContributionSummary.merged}
+              repositories={mergedContributionSummary.repositories}
+              playCount={playStoreProjects.length}
+              playSummary={playStoreProjectSummary}
+              playSlugs={playStoreProjects.map((project) => project.slug)}
+            />
           </div>
         </section>
 

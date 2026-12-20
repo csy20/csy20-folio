@@ -28,6 +28,7 @@ import {
 } from "@/data/contributions";
 import { SoundContext } from "@/dock/useSound";
 import { CountUp } from "@/site/CountUp";
+import { FOCUS_REPO_EVENT } from "@/site/events";
 
 const cell = 10;
 const gap = 2;
@@ -61,7 +62,18 @@ export function ActivityCalendar() {
   const sound = useContext(SoundContext);
   const [active, setActive] = useState<ActivityDay | null>(null);
   const [hoverPos, setHoverPos] = useState<{ x: number; top: number } | null>(null);
+  const [focusedRepo, setFocusedRepo] = useState<string | null>(null);
   const [fade, setFade] = useState({ left: false, right: false });
+
+  useEffect(() => {
+    const onFocusRepo = (event: Event) => {
+      const repo = (event as CustomEvent<{ repository?: string | null }>).detail
+        ?.repository;
+      setFocusedRepo(repo ?? null);
+    };
+    window.addEventListener(FOCUS_REPO_EVENT, onFocusRepo);
+    return () => window.removeEventListener(FOCUS_REPO_EVENT, onFocusRepo);
+  }, []);
 
   const updateHoverPos = useCallback((element: HTMLElement | null) => {
     const box = calendarBoxRef.current;
@@ -199,7 +211,7 @@ export function ActivityCalendar() {
           {active && activeMergedPrs?.length && hoverPos ? (
             <div
               aria-hidden="true"
-              className="cal-popover pointer-events-none absolute z-30 w-52 rounded-lg border border-[color-mix(in_srgb,var(--pr)_50%,var(--line))] bg-[var(--page-bg)] px-2.5 py-2 font-mono text-[10.5px] shadow-lg"
+              className="cal-popover pointer-events-none absolute z-30 w-56 rounded-lg border border-[color-mix(in_srgb,var(--pr)_50%,var(--line))] bg-[var(--page-bg)] px-2.5 py-2 font-mono text-[10.5px] shadow-lg"
               style={{
                 left: hoverPos.x,
                 top: hoverPos.top,
@@ -214,12 +226,21 @@ export function ActivityCalendar() {
                 </span>
                 <span className="text-[var(--ink-faint)]">Jump ↓</span>
               </div>
-              <p className="mt-1 truncate text-[10.5px] text-[var(--ink)]">
-                {activeMergedPrs[0].repository}#{activeMergedPrs[0].number}
-              </p>
-              <p className="mt-0.5 line-clamp-2 font-sans text-[11px] leading-4 text-[var(--ink-soft)]">
-                {activeMergedPrs[0].title}
-              </p>
+              {activeMergedPrs.slice(0, 3).map((pr) => (
+                <div key={pr.url} className="mt-1 border-t border-[var(--line)] pt-1 first:border-t-0 first:pt-0">
+                  <p className="truncate text-[10.5px] text-[var(--ink)]">
+                    {pr.repository}#{pr.number}
+                  </p>
+                  <p className="mt-0.5 line-clamp-1 font-sans text-[11px] leading-4 text-[var(--ink-soft)]">
+                    {pr.title}
+                  </p>
+                </div>
+              ))}
+              {activeMergedPrs.length > 3 ? (
+                <p className="mt-1 text-[9.5px] text-[var(--ink-faint)]">
+                  +{activeMergedPrs.length - 3} more on this day
+                </p>
+              ) : null}
             </div>
           ) : null}
           <div ref={scroller} className="overflow-x-auto" onScroll={syncFade}>
@@ -256,6 +277,14 @@ export function ActivityCalendar() {
                     if (!day) return <span key={`empty-${column}-${row}`} />;
                     const mergedOnDay = mergedContributionsByDate.get(day.date);
                     const hasMergedPr = Boolean(mergedOnDay?.length);
+                    const matchesFocusedRepo = focusedRepo
+                      ? Boolean(
+                          mergedOnDay?.some(
+                            (record) => record.repository === focusedRepo,
+                          ),
+                        )
+                      : false;
+                    const dimmedByFilter = focusedRepo !== null && !matchesFocusedRepo;
                     const prSummary = mergedOnDay
                       ?.map((record) => `${record.repository}#${record.number}`)
                       .join(", ");
@@ -264,6 +293,7 @@ export function ActivityCalendar() {
                         key={day.date}
                         data-date={day.date}
                         data-merged-pr={hasMergedPr ? "true" : undefined}
+                        data-repo-match={matchesFocusedRepo ? "true" : undefined}
                         tabIndex={day.date === focusedDate ? 0 : -1}
                         aria-label={
                           prSummary
@@ -274,6 +304,12 @@ export function ActivityCalendar() {
                           hasMergedPr
                             ? "cursor-pointer ring-1 ring-[var(--pr)] ring-inset"
                             : ""
+                        } ${
+                          matchesFocusedRepo
+                            ? "scale-[1.18] ring-[1.5px] ring-[var(--pr)] shadow-[0_0_0_2px_color-mix(in_srgb,var(--pr)_30%,transparent)]"
+                            : dimmedByFilter
+                              ? "opacity-25"
+                              : ""
                         }`}
                         style={{ "--col": column } as CSSProperties}
                         onMouseEnter={(event) => {
@@ -343,9 +379,17 @@ export function ActivityCalendar() {
             <>
               <span>Each square is a day.</span>{" "}
               <span className="font-mono text-[11.5px] text-[var(--ink-faint)]">
-                · {activityStats.activeDays} active days ·{" "}
-                {activityStats.longestStreakDays}d streak · peak{" "}
-                {activityStats.maxDay.count}
+                {focusedRepo ? (
+                  <span className="text-[var(--pr)]">
+                    · highlighted: {focusedRepo}
+                  </span>
+                ) : (
+                  <>
+                    · {activityStats.activeDays} active days ·{" "}
+                    {activityStats.longestStreakDays}d streak · peak{" "}
+                    {activityStats.maxDay.count}
+                  </>
+                )}
               </span>
             </>
           )}

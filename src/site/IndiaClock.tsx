@@ -102,6 +102,26 @@ function formatHourMin(totalMinutes: number): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
+function dayOffsetLabel(totalMinutes: number): string {
+  if (totalMinutes >= 1440) return "+1d";
+  if (totalMinutes < 0) return "−1d";
+  return "";
+}
+
+function computeOverlapSegments(visitorCore: BarSegment[]): BarSegment[] {
+  const istStart = 37.5; // 09:00 / 24:00
+  const istEnd = 37.5 + 41.67; // 19:00 / 24:00
+  const out: BarSegment[] = [];
+  for (const seg of visitorCore) {
+    const start = Math.max(istStart, seg.leftPct);
+    const end = Math.min(istEnd, seg.leftPct + seg.widthPct);
+    if (end > start) {
+      out.push({ leftPct: start, widthPct: end - start });
+    }
+  }
+  return out;
+}
+
 type ZonePreset = {
   id: string;
   label: string;
@@ -259,8 +279,10 @@ function RunningClock() {
   const [pinned, setPinned] = useState(false);
   const [presetId, setPresetId] = useState<string>("local");
   const [scrubMin, setScrubMin] = useState<number | null>(null);
+  const [copiedTime, setCopiedTime] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const closeTimerRef = useRef<number>(0);
+  const copyTimerRef = useRef<number>(0);
 
   const clearCloseTimer = () => {
     if (closeTimerRef.current) {
@@ -272,6 +294,7 @@ function RunningClock() {
   useEffect(() => {
     return () => {
       clearCloseTimer();
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
     };
   }, []);
 
@@ -329,12 +352,32 @@ function RunningClock() {
   // Visitor's own typical 09:00-19:00 mapped onto the IST 24h axis.
   const visitorCoreInIstStart = 9 * 60 + delta.deltaMin;
   const visitorCoreSegments = buildWrappedSegments(visitorCoreInIstStart, 600);
+  const overlapSegments = computeOverlapSegments(visitorCoreSegments);
 
   // Scrubber preview (defaults to current time).
   const activeMin = scrubMin ?? nowIstMin;
   const activePct = (activeMin / 1440) * 100;
   const activeLocalMin = activeMin - delta.deltaMin;
-  const activeInCore = activeMin >= 540 && activeMin < 1140;
+  const localDayShift = dayOffsetLabel(activeLocalMin);
+  const activeInIstCore = activeMin >= 540 && activeMin < 1140;
+  const normalizedLocal = ((activeLocalMin % 1440) + 1440) % 1440;
+  const activeInLocalCore = normalizedLocal >= 540 && normalizedLocal < 1140;
+  const activeInCore = activeInIstCore;
+  const activeMutualOverlap = activeInIstCore && activeInLocalCore;
+
+  const copyMeetingTime = async () => {
+    sound?.playDockTick();
+    const text = `${formatHourMin(activeMin)} IST / ${formatHourMin(activeLocalMin)}${localDayShift ? ` (${localDayShift})` : ""} ${localZone}`;
+    try {
+      await navigator.clipboard?.writeText(text);
+      setCopiedTime(true);
+      sound?.playTone?.({ kind: "fresh" });
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => setCopiedTime(false), 1600);
+    } catch {
+      // Clipboard may be unavailable.
+    }
+  };
 
   return (
     <div
@@ -503,7 +546,7 @@ function RunningClock() {
           aria-label="IST timezone overlap"
           className="absolute top-full right-0 z-50 pt-2.5"
         >
-          <div className="tz-popover w-72 max-w-[calc(100vw-1.5rem)] rounded-xl border border-[var(--line)] bg-[color-mix(in_srgb,var(--page-bg)_94%,transparent)] p-3.5 font-mono text-[11px] shadow-xl">
+          <div className="tz-popover w-72 max-w-[calc(100vw-1.5rem)] rounded-xl border border-[var(--line)] bg-[var(--page-bg)] p-3.5 font-mono text-[11px] shadow-xl">
           <div className="flex items-center justify-between gap-2 text-[var(--ink)]">
             <span className="inline-flex items-center gap-1.5">
               <PhaseIcon isDay={phase.isDay} />
@@ -582,6 +625,11 @@ function RunningClock() {
                   <span>Your clock ({localZone})</span>
                   <span className="tabular-nums text-[var(--ink-soft)]">
                     {formatHourMin(activeLocalMin)}
+                    {localDayShift ? (
+                      <span className="ml-1 text-[8.5px] text-[var(--pr)]">
+                        {localDayShift}
+                      </span>
+                    ) : null}
                   </span>
                 </div>
                 <div className="relative h-2 w-full overflow-hidden rounded-full bg-[var(--logo-well)]">
@@ -589,6 +637,14 @@ function RunningClock() {
                     <div
                       key={idx}
                       className="absolute inset-y-0 rounded-full bg-[color-mix(in_srgb,var(--pr)_38%,transparent)] transition-[left,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                      style={{ left: `${seg.leftPct}%`, width: `${seg.widthPct}%` }}
+                    />
+                  ))}
+                  {overlapSegments.map((seg, idx) => (
+                    <div
+                      key={`ov-${idx}`}
+                      title="Mutual 09:00–19:00 overlap window"
+                      className="absolute inset-y-0 rounded-full bg-[color-mix(in_srgb,var(--accent)_52%,var(--pr)_30%)] opacity-85"
                       style={{ left: `${seg.leftPct}%`, width: `${seg.widthPct}%` }}
                     />
                   ))}
@@ -644,9 +700,11 @@ function RunningClock() {
               </span>
               <span
                 className={`rounded border px-1.5 py-0.5 text-[9.5px] ${
-                  activeInCore
+                  activeMutualOverlap || (scrubMin === null && inCoreHours)
                     ? "border-[color-mix(in_srgb,var(--accent)_45%,var(--line))] text-[var(--accent)]"
-                    : "border-[var(--line)] text-[var(--ink-faint)]"
+                    : activeInCore
+                      ? "border-[color-mix(in_srgb,var(--pr)_45%,var(--line))] text-[var(--pr)]"
+                      : "border-[var(--line)] text-[var(--ink-faint)]"
                 }`}
               >
                 {scrubMin === null
@@ -656,6 +714,31 @@ function RunningClock() {
                   : activeInCore
                     ? "overlap"
                     : "off hours"}
+              </span>
+            </div>
+
+            <div className="mt-2 flex items-center justify-between gap-2 border-t border-[var(--line)] pt-2">
+              <span className="text-[9.5px] text-[var(--ink-faint)]">
+                {activeMutualOverlap
+                  ? "Mutual 09–19h slot"
+                  : activeInCore
+                    ? "Bhilai core · outside local 09–19h"
+                    : "Slide to propose a time"}
+              </span>
+              <button
+                type="button"
+                onClick={copyMeetingTime}
+                aria-label="Copy proposed meeting time"
+                className={`folio-btn inline-flex shrink-0 cursor-pointer items-center gap-1 rounded border px-1.5 py-0.5 text-[9.5px] transition-colors ${
+                  copiedTime
+                    ? "border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_14%,var(--card))] text-[var(--ink)]"
+                    : "border-[var(--line)] bg-[var(--card)] text-[var(--ink-soft)] hover:border-[var(--accent)] hover:text-[var(--ink)]"
+                }`}
+              >
+                {copiedTime ? "Copied" : "Copy slot"}
+              </button>
+              <span role="status" aria-live="polite" className="sr-only">
+                {copiedTime ? "Proposed meeting time copied." : ""}
               </span>
             </div>
           </div>

@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useRef,
   useState,
   type CSSProperties,
   type PointerEvent,
@@ -42,7 +43,99 @@ export function SocialDock({ homeHref = "#hero" }: { homeHref?: string } = {}) {
   const { theme, toggleTheme } = useTheme();
   const { playDockTick, playTone } = useSound();
   const canMagnify = useDockMagnification();
+  const navRef = useRef<HTMLElement>(null);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [pressedIndex, setPressedIndex] = useState<number | null>(null);
+  const [retracted, setRetracted] = useState(false);
+  const dockActiveRef = useRef(false);
+
+  // Intelligently retract the dock when it would obscure focused controls or
+  // while scrolling downward through dense content; restore on scroll-up,
+  // near the top/bottom of the page, or when hovering near the bottom edge.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let lastScrollY = window.scrollY;
+    let scrollAcc = 0;
+    let rafId = 0;
+
+    const isBottomZoneFocus = () => {
+      const active = document.activeElement;
+      if (
+        !active ||
+        active === document.body ||
+        active === document.documentElement ||
+        navRef.current?.contains(active)
+      ) {
+        return false;
+      }
+      const rect = active.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return false;
+      const dockTop = window.innerHeight - 96;
+      return rect.bottom > dockTop && rect.top < window.innerHeight;
+    };
+
+    const evaluateScroll = () => {
+      rafId = 0;
+      if (dockActiveRef.current) {
+        setRetracted(false);
+        return;
+      }
+      if (isBottomZoneFocus()) {
+        setRetracted(true);
+        return;
+      }
+      const y = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight;
+      const nearTop = y < 140;
+      const nearBottom = y + window.innerHeight >= docHeight - 140;
+      if (nearTop || nearBottom) {
+        scrollAcc = 0;
+        setRetracted(false);
+        lastScrollY = y;
+        return;
+      }
+      const delta = y - lastScrollY;
+      lastScrollY = y;
+      if (delta > 0) {
+        scrollAcc = Math.max(0, scrollAcc) + delta;
+        if (scrollAcc > 70) setRetracted(true);
+      } else if (delta < 0) {
+        scrollAcc = Math.min(0, scrollAcc) + delta;
+        if (scrollAcc < -28) setRetracted(false);
+      }
+    };
+
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(evaluateScroll);
+    };
+
+    const onFocusChange = () => {
+      if (dockActiveRef.current) {
+        setRetracted(false);
+        return;
+      }
+      setRetracted(isBottomZoneFocus());
+    };
+
+    const onPointerMove = (event: globalThis.PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      if (event.clientY >= window.innerHeight - 72) {
+        setRetracted(false);
+      }
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("focusin", onFocusChange);
+    window.addEventListener("focusout", onFocusChange);
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("focusin", onFocusChange);
+      window.removeEventListener("focusout", onFocusChange);
+      window.removeEventListener("pointermove", onPointerMove);
+    };
+  }, []);
 
   const playDockCue = (index: number) => {
     if (playTone) playTone({ kind: "dock", index });
@@ -52,16 +145,32 @@ export function SocialDock({ homeHref = "#hero" }: { homeHref?: string } = {}) {
   const controlMotion = (index: number) => {
     const distance =
       hoveredIndex === null ? Infinity : Math.abs(hoveredIndex - index);
-    const scale =
-      canMagnify && distance < 2 ? (distance === 0 ? 1.18 : 1.08) : 1;
-    const translateY =
-      canMagnify && distance < 2 ? (distance === 0 ? -8 : -4) : 0;
+    const signedOffset = hoveredIndex === null ? 0 : index - hoveredIndex;
+
+    let scale = 1;
+    let translateY = 0;
+    let translateX = 0;
+    if (canMagnify && distance < 3) {
+      // Smooth bell curve magnification + gentle horizontal neighbor displacement.
+      const falloff = Math.cos((distance / 3) * (Math.PI / 2)) ** 1.6;
+      scale = 1 + 0.22 * falloff;
+      translateY = -8.5 * falloff;
+      if (distance > 0) {
+        translateX = Math.sign(signedOffset) * (distance === 1 ? 4.5 : 2);
+      }
+    }
+    if (pressedIndex === index) {
+      scale *= 0.91;
+      translateY += 1.5;
+    }
 
     const style: CSSProperties = {
       transformOrigin: "bottom center",
-      transform: `translateY(${translateY}px) scale(${scale})`,
+      transform: `translate3d(${translateX.toFixed(2)}px, ${translateY.toFixed(2)}px, 0) scale(${scale.toFixed(3)})`,
       transition: canMagnify
-        ? "transform 220ms cubic-bezier(0.22, 1.35, 0.36, 1), background-color 150ms, color 150ms"
+        ? pressedIndex === index
+          ? "transform 95ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms, color 150ms"
+          : "transform 280ms cubic-bezier(0.22, 1.38, 0.36, 1), background-color 150ms, color 150ms"
         : undefined,
     };
 
@@ -71,6 +180,15 @@ export function SocialDock({ homeHref = "#hero" }: { homeHref?: string } = {}) {
         if (event.pointerType === "touch") return;
         if (canMagnify) setHoveredIndex(index);
         playDockCue(index);
+      },
+      onPointerDown: () => {
+        setPressedIndex(index);
+      },
+      onPointerUp: () => {
+        setPressedIndex(null);
+      },
+      onPointerCancel: () => {
+        setPressedIndex(null);
       },
     };
   };
@@ -83,9 +201,28 @@ export function SocialDock({ homeHref = "#hero" }: { homeHref?: string } = {}) {
 
   return (
     <nav
+      ref={navRef}
       className="dock-shell"
+      data-retracted={retracted ? "true" : undefined}
       aria-label="Social shortcuts"
-      onPointerLeave={() => setHoveredIndex(null)}
+      onPointerEnter={() => {
+        dockActiveRef.current = true;
+        setRetracted(false);
+      }}
+      onPointerLeave={() => {
+        dockActiveRef.current = false;
+        setHoveredIndex(null);
+        setPressedIndex(null);
+      }}
+      onFocus={() => {
+        dockActiveRef.current = true;
+        setRetracted(false);
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          dockActiveRef.current = false;
+        }
+      }}
     >
       <a
         className="dock-item"
@@ -125,6 +262,7 @@ export function SocialDock({ homeHref = "#hero" }: { homeHref?: string } = {}) {
       })}
       <button
         className="dock-item"
+        data-theme-toggle="true"
         type="button"
         aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
         {...controlMotion(dockLinks.length + 1)}
